@@ -46,7 +46,15 @@ def main():
         print("🧠 Starting Super-Human MCP Server...")
         print(f"   Server: python3 {MCP_SERVER}")
         print("   Listening on stdin/stdout (JSON-RPC 2.0)")
-        os.execvp("python3", ["python3", str(MCP_SERVER)])
+        print("   Press Ctrl+C to stop.")
+        # Cross-platform: use subprocess instead of os.execvp (Unix-only)
+        try:
+            subprocess.run([sys.executable, str(MCP_SERVER)], check=False)
+        except KeyboardInterrupt:
+            print("\nMCP Server stopped.")
+        except Exception as e:
+            print(f"Error starting MCP server: {e}", file=sys.stderr)
+            sys.exit(1)
 
     elif cmd == "resume":
         if len(sys.argv) < 3:

@@ -1,4 +1,37 @@
-node_modules
+# Temporary files
 .tmp/
 *.log
 .env
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+*.whl
+.coverage
+htmlcov/
+.coverage.*
+coverage.xml
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Pip
+*.egg-info/

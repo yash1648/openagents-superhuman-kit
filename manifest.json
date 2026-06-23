@@ -8,6 +8,19 @@
     "oac": ">=1.0.0",
     "platforms": ["opencode", "codex"]
   },
+  "platforms": {
+    "linux": "full",
+    "macos": "full",
+    "windows": "full",
+    "windows_wsl": "full"
+  },
+  "cross_platform": {
+    "python_scripts": "All scripts use Python 3 stdlib (no external deps)",
+    "windows_bat_launchers": "Each tool has a .bat wrapper for Windows cmd/PowerShell",
+    "unix_wrappers": "Shell scripts are thin wrappers that call Python backends",
+    "pip_install": "Supports pip install . / pip install -e . for dev",
+    "ci_matrix": "GitHub Actions tests on ubuntu, macos, windows × Python 3.9-3.12"
+  },
   "inventory": {
     "agents": {
       "count": 7,
@@ -138,55 +151,78 @@
       ]
     },
     "runtime": {
-      "count": 9,
+      "count": 11,
       "items": [
         {
           "name": "self-heal",
           "type": "script",
           "path": "bin/self-heal",
+          "python_impl": "bin/self_heal.py",
+          "windows_launcher": "bin/self-heal.bat",
           "description": "Self-healing engine — watches executions, detects failures, auto-fixes agents/skills/context"
         },
         {
           "name": "agent-gen",
           "type": "script",
           "path": "bin/agent-gen",
+          "python_impl": "bin/agent_gen.py",
+          "windows_launcher": "bin/agent-gen.bat",
           "description": "Agent generator — creates new specialist agents from templates on-demand"
         },
         {
           "name": "composer",
           "type": "script",
           "path": "bin/composer",
+          "python_impl": "bin/composer.py",
+          "windows_launcher": "bin/composer.bat",
           "description": "Workflow composer — reads composition plans and chains agents programmatically"
         },
         {
           "name": "memory",
           "type": "script",
           "path": "bin/memory",
+          "python_impl": "bin/memory.py",
+          "windows_launcher": "bin/memory.bat",
           "description": "Memory store — cross-session persistent knowledge with query/recall"
         },
         {
           "name": "validate",
           "type": "script",
           "path": "bin/validate",
+          "python_impl": "bin/validate.py",
+          "windows_launcher": "bin/validate.bat",
           "description": "Validation pipeline — validates all agent/skill/context files for correctness"
         },
         {
           "name": "harness",
           "type": "script",
           "path": "bin/harness",
+          "python_impl": "bin/harness",
+          "windows_launcher": "bin/harness.bat",
           "description": "Agent harness — Planner→Executor→Reflector loop with checkpointing and resume"
         },
         {
           "name": "orchestrate",
           "type": "script",
           "path": "bin/orchestrate",
+          "python_impl": "bin/orchestrate",
+          "windows_launcher": "bin/orchestrate.bat",
           "description": "Quick orchestrator — wraps harness + MCP for easy invocation"
         },
         {
           "name": "superhuman-health",
           "type": "script",
           "path": "bin/superhuman-health",
+          "python_impl": "bin/superhuman-health",
+          "windows_launcher": "bin/superhuman-health.bat",
           "description": "Health dashboard — scans all components, calculates SUPER-HUMAN score"
+        },
+        {
+          "name": "install",
+          "type": "script",
+          "path": "install.py",
+          "windows_launcher": "install.bat",
+          "description": "Cross-platform installer — copies all components to .opencode/"
         },
         {
           "name": "superheal",
@@ -205,6 +241,45 @@
           "type": "command",
           "path": "commands/compose.md",
           "description": "Command: create and execute orchestration plans"
+        }
+      ]
+    },
+    "package": {
+      "count": 2,
+      "items": [
+        {
+          "name": "pyproject-toml",
+          "type": "build-config",
+          "path": "pyproject.toml",
+          "description": "Python project metadata for pip install"
+        },
+        {
+          "name": "setup-py",
+          "type": "build-config",
+          "path": "setup.py",
+          "description": "Setup script with scripts= for cross-platform entry points"
+        }
+      ]
+    },
+    "ci": {
+      "count": 1,
+      "items": [
+        {
+          "name": "github-actions-ci",
+          "type": "ci",
+          "path": ".github/workflows/ci.yml",
+          "description": "Cross-platform CI: lint + test on ubuntu/macos/windows × Python 3.9-3.12"
+        }
+      ]
+    },
+    "tests": {
+      "count": 1,
+      "items": [
+        {
+          "name": "unit-tests",
+          "type": "test",
+          "path": "tests/",
+          "description": "Comprehensive unit tests for MCP server, bin scripts, and cross-platform compatibility"
         }
       ]
     },
@@ -259,5 +334,5 @@
       ]
     }
   },
-  "total_components": 35
+  "total_components": 42
 }

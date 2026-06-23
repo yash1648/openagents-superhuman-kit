@@ -1,8 +1,19 @@
 # 🧠 OpenAgents Super-Human Kit
 
-**Make ANY model outperform Claude Fable 5 in OpenCode.**
+**Make ANY model outperform Claude Fable 5 in OpenAgents Control.**
 
-This kit adds **34 components** that transform OpenCode from a single-agent task executor into a super-human multi-agent system. The secret: we don't rely on model intelligence — we enforce super-human discipline at the **system level** through a runtime MCP server, verified reasoning skills, and a planner→executor→reflector harness that any model can use.
+This kit adds **35+ components** that transform OpenAgents Control from a single-agent task executor into a super-human multi-agent system. The secret: we don't rely on model intelligence — we enforce super-human discipline at the **system level** through a runtime MCP server, verified reasoning skills, and a planner→executor→reflector harness that any model can use.
+
+## Cross-Platform Support
+
+| Platform | Status | Notes |
+|----------|--------|-------|
+| 🐧 **Linux** | ✅ **Full support** | All scripts native |
+| 🍎 **macOS** | ✅ **Full support** | All scripts native |
+| 🪟 **Windows (native)** | ✅ **Full support** | Python scripts + `.bat` wrappers |
+| 🪟 **Windows (WSL)** | ✅ **Full support** | Same as Linux |
+
+All core scripts are **pure Python 3** (stdlib only) and work on any platform with Python 3.9+.
 
 ## The Strategy: System Over Model
 
@@ -93,7 +104,7 @@ Our system makes *any* model (Haiku, Sonnet, Llama, Opus, whatever) outperform F
 
 ### 🔥 Super-Human Runtime (The Fable 5 Killer)
 
-**MCP Server** — The core innovation. A JSON-RPC 2.0 server that runs as an OpenCode MCP plugin and provides 6 tools that enforce super-human discipline on ANY model:
+**MCP Server** — The core innovation. A JSON-RPC 2.0 server that runs as an OpenAgents Control MCP plugin and provides 6 tools that enforce super-human discipline on ANY model:
 
 | Tool | What It Enforces | Why It Beats Fable 5 |
 |------|-----------------|---------------------|
@@ -126,17 +137,18 @@ Our system makes *any* model (Haiku, Sonnet, Llama, Opus, whatever) outperform F
 | `superhuman-architect` | fable-architect | UNDERSTAND → DESIGN → VERTICAL SLICE → VERIFY → ITERATE |
 | `superhuman-verify` | fable-verify | should be · to verify · to ensure · to confirm · to make sure |
 
-### ⚡ Runtime Tools (7 executable scripts)
+### ⚡ Runtime Tools (8 executable scripts)
 
-| Tool | Command | Super-Power |
-|------|---------|-------------|
-| **harness** | `bin/harness plan "goal"` | Planner→Executor→Reflector loop with checkpoint/resume |
-| **orchestrate** | `bin/orchestrate "goal"` | Quick wrapper — plan + execute in one command |
-| **self-heal** | `bin/self-heal --watch` | Continuously monitors executions, detects failures, auto-fixes agents/skills/context |
-| **agent-gen** | `bin/agent-gen <name> <category>` | Dynamically generates new specialist agents from templates |
-| **composer** | `bin/composer plan.json` | Reads composition plans and chains agents programmatically |
-| **memory** | `bin/memory query <term>` | Cross-session persistent knowledge store with search |
-| **validate** | `bin/validate` | Validates ALL agent/skill/context files for correctness |
+| Tool | Linux/macOS | Windows | Super-Power |
+|------|-------------|---------|-------------|
+| **harness** | `bin/harness` | `bin\\harness.bat` | Planner→Executor→Reflector loop with checkpoint/resume |
+| **orchestrate** | `bin/orchestrate` | `bin\\orchestrate.bat` | Quick wrapper — plan + execute in one command |
+| **self-heal** | `bin/self-heal` | `bin\\self-heal.bat` | Monitors executions, detects failures, auto-fixes |
+| **agent-gen** | `bin/agent-gen` | `bin\\agent-gen.bat` | Generates new specialist agents from templates |
+| **composer** | `bin/composer` | `bin\\composer.bat` | Reads composition plans and chains agents |
+| **memory** | `bin/memory` | `bin\\memory.bat` | Cross-session persistent knowledge store |
+| **validate** | `bin/validate` | `bin\\validate.bat` | Validates ALL agent/skill/context files |
+| **superhuman-health** | `bin/superhuman-health` | `bin\\superhuman-health.bat` | Health dashboard with scoring |
 
 ### 🧠 Commands (3 workflow commands)
 
@@ -184,122 +196,59 @@ Our system makes *any* model (Haiku, Sonnet, Llama, Opus, whatever) outperform F
 
 ---
 
-## 🚀 How to Use — Outperform Fable 5
-
-### Step 1: Install
-```bash
-./install.sh   # Merges all 32 components into your .opencode/
-```
-
-### Step 2: Start the MCP Server
-```bash
-bin/orchestrate mcp-start
-# Or configure in opencode.json:
-# {
-#   "mcpServers": {
-#     "superhuman": {
-#       "command": "python3",
-#       "args": ["{kit_dir}/mcp/superhuman_server.py"]
-#     }
-#   }
-# }
-```
-
-### Step 3: Use the Super-Human Workflow
-```bash
-# Plan any task:
-bin/harness plan "Refactor auth to use JWT" --type code
-
-# Execute step by step (MCP think() on every turn):
-bin/harness execute --plan-id abc12345
-
-# Mark complete, auto-advance:
-bin/harness complete --plan-id abc12345 --step 1 --output "..." --reflection "..."
-
-# Resume after crash:
-bin/harness resume abc12345
-
-# Verify everything passes:
-bin/harness verify abc12345
-```
-
-### How the Model Wins
-
-With the MCP server running and the super-human skills loaded, your model (ANY model) operates like this:
-
-```
-1. think("turn_type=code")     → System forces ACKNOWLEDGE→OBSERVE→EXECUTE→VERIFY
-2. plan("goal")                → System creates checkpointed step sequence
-3. For each step:
-   a. Execute work
-   b. checkpoint("save")       → Crash protection
-   c. verify("criteria")       → Must pass before next step
-4. digest("history")           → When context gets large, compress
-5. learn("store", key, value)  → Persist learnings across sessions
-```
-
-**This is the system doing what Fable 5 does only when the model feels like it.**
-
----
-
-## 📦 Installation
+## 🚀 Installation
 
 ### Prerequisites
-- **OpenCode** installed (any version)
-- **Python 3** (for MCP server and agent harness)
-- Your `.opencode/` directory at `~/.opencode/` (default)
 
-### Quick Install (Recommended)
+- **OpenAgents Control** installed (any version)
+- **Python 3.9+** (for MCP server, agent harness, and all runtime tools)
+- **Git** (for version control)
+
+### Quick Install (Cross-Platform)
 
 ```bash
 # Clone the kit
 git clone https://github.com/YOUR_USER/openagents-superhuman-kit.git
 cd openagents-superhuman-kit
 
-# Run installer — copies all 32 components into your .opencode/
-chmod +x install.sh
-./install.sh
+# Install with Python (all platforms)
+python3 install.py
 
-# Or specify custom path:
-OAC_DIR=/path/to/.opencode ./install.sh
+# Or use the platform-specific launcher:
+# Linux/macOS:
+./install.sh
+# Windows:
+install.bat
 ```
 
-### Manual Install
+### Custom Install Path
 
 ```bash
-# 1. Copy agents
-cp -r agent/subagents/* ~/.opencode/agent/subagents/
+# Linux/macOS:
+OAC_DIR=/path/to/.opencode python3 install.py
 
-# 2. Copy skills (original + 5 super-human)
-cp -r skills/* ~/.opencode/skills/
+# Windows (PowerShell):
+$env:OAC_DIR="C:\Users\me\.opencode"
+python install.py
 
-# 3. Copy context standards
-cp -r context/core/standards/* ~/.opencode/context/core/standards/
+# Windows (CMD):
+set OAC_DIR=C:\Users\me\.opencode
+python install.py
+```
 
-# 4. Copy MCP server
-mkdir -p ~/.opencode/mcp
-cp mcp/superhuman_server.py ~/.opencode/mcp/
-chmod +x ~/.opencode/mcp/superhuman_server.py
-cp mcp/superhuman.json ~/.opencode/mcp/
+### Pip Install (Developer)
 
-# 5. Copy runtime scripts
-cp bin/* ~/.opencode/bin/
-chmod +x ~/.opencode/bin/*
+```bash
+# Editable install for development:
+pip install -e ".[dev]"
 
-# 6. Copy commands
-cp commands/* ~/.opencode/command/
-
-# 7. Register MCP server
-cp ~/.config/opencode/opencode.jsonc ~/.config/opencode/opencode.jsonc.bak 2>/dev/null
-# Add the MCP server config (see opencode.jsonc.example or below)
-
-# 8. Update agent metadata
-# Add dependencies to ~/.opencode/config/agent-metadata.json (see manifest.json)
+# Or directly from the project:
+pip install .
 ```
 
 ### Post-Install: Register the MCP Server
 
-Create or update `~/.config/opencode/opencode.jsonc`:
+Create or update `~/.config/opencode/opencode.jsonc` (Linux/macOS) or `%APPDATA%\opencode\opencode.jsonc` (Windows):
 
 ```jsonc
 {
@@ -322,27 +271,28 @@ Create or update `~/.config/opencode/opencode.jsonc`:
 }
 ```
 
+On **Windows**, the path would use the appropriate user directory:
+```jsonc
+"args": ["C:\\Users\\YOUR_USER\\.opencode\\mcp\\superhuman_server.py"]
+```
+
 ### Verify Installation
 
 ```bash
 # Run the health dashboard
-python3 ~/.opencode/bin/superhuman-health
+python3 bin/superhuman-health
+# On Windows: python bin\superhuman-health
+
+# Or use the platform launcher:
+# Linux/macOS:
+./bin/superhuman-health
+# Windows:
+bin\superhuman-health.bat
 
 # Expected output:
 # 🧠 SUPER-HUMAN HEALTH DASHBOARD
 # 🟢 SUPER-HUMAN (100.0%)
 # 100/100 points
-# ✅ 17+ agents, 137+ skills (5 super-human), MCP with 6 tools, etc.
-
-# Test MCP server
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
-  python3 ~/.opencode/mcp/superhuman_server.py 2>/dev/null
-
-# Expected: 6 tools (think, plan, checkpoint, digest, verify, learn)
-
-# Test the harness
-python3 ~/.opencode/bin/harness plan "Test installation" --type general
-# Expected: Plan created with 4 steps
 ```
 
 ---
@@ -407,6 +357,14 @@ The DecisionAgent supports these orchestration patterns:
 2. Update `manifest.json` inventory
 3. DecisionAgent will auto-discover it
 
+Or use the agent generator:
+```bash
+# Linux/macOS:
+python3 bin/agent_gen.py SecurityAuditor code
+# Windows:
+python bin\agent_gen.py SecurityAuditor code
+```
+
 ### Add a new skill
 1. Create `skills/{name}/SKILL.md`
 2. Add to `manifest.json`
@@ -417,9 +375,12 @@ The DecisionAgent supports these orchestration patterns:
 ## 📋 Requirements
 
 - OpenAgents Control v1.0.0+
-- Python 3 (for MCP server and agent harness)
-- Bash (for installer)
+- Python 3.9+ (all platforms)
 - Git (for version control)
+
+**No external Python dependencies** — all scripts use Python stdlib only.
+
+---
 
 ## 📊 Fable 5 Comparison
 
@@ -434,6 +395,18 @@ The DecisionAgent supports these orchestration patterns:
 | Cost | $10/$50 per Mtok | Whatever your model costs |
 | Evolution | Static model | Self-improving system |
 | Transparency | Black box reasoning | Every step logged and verifiable |
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Install development dependencies: `pip install -e ".[dev]"`
+3. Run tests: `python -m pytest`
+4. Run linting: `ruff check .`
+5. Submit a pull request
+
+All code must be cross-platform (Linux, macOS, Windows). Python stdlib preferred.
 
 ---
 
