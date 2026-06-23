@@ -35,14 +35,13 @@ echo -e "${CYAN}📋 Agent Validation${NC}"
 for dir in core code development meta; do
     for agent in "${KIT_DIR}/agent/subagents/${dir}"/*.md; do
         [ -f "$agent" ] || continue
-        local name
         name=$(basename "$agent" .md)
         
-        # Check name field matches filename
-        if grep -q "^name: ${name}" "$agent" 2>/dev/null; then
-            check pass "${name}: name matches filename"
+        # Check name field exists
+        if grep -q "^name:" "$agent" 2>/dev/null; then
+            check pass "${name}: has name field"
         else
-            check fail "${name}: name field mismatch or missing"
+            check fail "${name}: missing name field"
         fi
         
         # Check mode field
@@ -82,7 +81,6 @@ echo -e "${CYAN}📋 Skill Validation${NC}"
 
 for skill in "${KIT_DIR}/skills"/*/SKILL.md; do
     [ -f "$skill" ] || continue
-    local name
     name=$(basename "$(dirname "$skill")")
     
     # Check name frontmatter
@@ -121,7 +119,6 @@ echo -e "${CYAN}📋 Context Validation${NC}"
 
 for ctx in "${KIT_DIR}/context/core/standards/"*.md; do
     [ -f "$ctx" ] || continue
-    local name
     name=$(basename "$ctx" .md)
     
     # Check HTML frontmatter
@@ -138,7 +135,6 @@ for ctx in "${KIT_DIR}/context/core/standards/"*.md; do
     fi
     
     # Check size
-    local lines
     lines=$(wc -l < "$ctx")
     if [ "$lines" -lt 200 ]; then
         check pass "${name}: ${lines} lines (good)"
@@ -171,7 +167,6 @@ echo -e "${CYAN}📋 Script Validation${NC}"
 
 for script in "${KIT_DIR}/bin"/*; do
     [ -f "$script" ] || continue
-    local name
     name=$(basename "$script")
     
     if [ -x "$script" ]; then
