@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════
+# memory — Super-Human Cross-Session Memory Store
+# Stores, queries, and manages persistent learnings.
+# Usage: ./bin/memory <command> [args...]
+# ═══════════════════════════════════════════════════════════════
+set -euo pipefail
+
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MEMORY_DIR="${KIT_DIR}/.tmp/memory"
+PATTERNS_DIR="${MEMORY_DIR}/patterns"
+DECISIONS_DIR="${MEMORY_DIR}/decisions"
+
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
+
+mkdir -p "$PATTERNS_DIR" "$DECISIONS_DIR" "${MEMORY_DIR}/execution-logs" "${MEMORY_DIR}/improvements"
+
+help() {
+    cat <<- HELP
+Usage: ./bin/memory <command> [args]
+
+Commands:
+  store <key> <value>     Store a key-value learning
+  get <key>               Retrieve a value by key
+  query <term>            Search memory for term
+  log <file>              Store an execution log
+  pattern <name> <desc>   Save a reusable pattern
+  recent [N]              Show N most recent memories (default 10)
+  stats                   Show memory statistics
+  search <term>           Full-text search across all memory
+HELP
+}
+
+# ── Store a key-value pair ──────────────────────────────────
+cmd_store() {
+    local key="$1"
+    local value="$2"
+    local store_file="${MEMORY_DIR}/kv-store.jsonl"
+    
+    echo "{\"key\":\"${key}\",\"value\":\"${value}\",\"timestamp\":\"$(date -Iseconds)\"}" >> "$store_file"
+    echo -e "${GREEN}✅ Stored: ${key} = ${value}${NC}"
+}
+
+# ── Get a value by key ─────────────────────────────────────
+cmd_get() {
+    local key="$1"
+    local store_file="${MEMORY_DIR}/kv-store.jsonl"
+    
+    if [ ! -f "$store_file" ]; then
+        echo -e "${YELLOW}No memory store found${NC}"
+        return 1
+    fi
+    
+    grep -F "\"key\":\"${key}\"" "$store_file" 2>/dev/null | tail -1 | grep -oP '"value":"\K[^"]+' || {
+        echo -e "${YELLOW}Key not found: ${key}${NC}"
+        return 1
+    }
+}
+
+# ── Query memory ────────────────────────────────────────────
+cmd_query() {
+    local term="$1"
+    local found=0
+    
+    # Search kv-store
+    if [ -f "${MEMORY_DIR}/kv-store.jsonl" ]; then
+        grep -i "$term" "${MEMORY_DIR}/kv-store.jsonl" 2>/dev/null | while read -r line; do
+            local key val
+            key=$(echo "$line" | grep -oP '"key":"\K[^"]+')
+            val=$(echo "$line" | grep -oP '"value":"\K[^"]+')
+            echo -e "  ${GREEN}📌${NC} ${key}: ${val}"
+            found=$((found + 1))
+        done
+    fi
+    
+    # Search execution logs
+    if [ -d "${MEMORY_DIR}/execution-logs" ]; then
+        for log in "${MEMORY_DIR}/execution-logs"/*.md; do
+            [ -f "$log" ] || continue
+            if grep -qi "$term" "$log" 2>/dev/null; then
+                echo -e "  ${CYAN}📋${NC} Execution log: $(basename "$log" .md)"
+                found=$((found + 1))
+            fi
+        done
+    fi
+    
+    # Search patterns
+    if [ -d "$PATTERNS_DIR" ]; then
+        for pf in "$PATTERNS_DIR"/*.md; do
+            [ -f "$pf" ] || continue
+            if grep -qi "$term" "$pf" 2>/dev/null; then
+                echo -e "  ${YELLOW}🔧${NC} Pattern: $(basename "$pf" .md)"
+                found=$((found + 1))
+            fi
+        done
+    fi
+    
+    if [ $found -eq 0 ]; then
+        echo -e "${YELLOW}No results for: ${term}${NC}"
+        return 1
+    fi
+    echo -e "${GREEN}Found ${found} result(s)${NC}"
+}
+
+# ── Log an execution ───────────────────────────────────────
+cmd_log() {
+    local log_file="$1"
+    
+    if [ ! -f "$log_file" ]; then
+        echo -e "${RED}File not found: ${log_file}${NC}"
+        exit 1
+    fi
+    
+    local dest="${MEMORY_DIR}/execution-logs/$(basename "$log_file")"
+    cp "$log_file" "$dest"
+    echo -e "${GREEN}✅ Log stored: ${dest}${NC}"
+}
+
+# ── Save a reusable pattern ────────────────────────────────
+cmd_pattern() {
+    local name="$1"
+    shift
+    local desc="$*"
+    
+    local pf="$PATTERNS_DIR/${name}.md"
+    if [ -f "$pf" ]; then
+        echo -e "${YELLOW}⚠ Pattern '${name}' already exists${NC}"
+        echo -ne "  Overwrite? [y/N] "
+        read -r REPLY
+        if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
+            echo -e "  Skipped"
+            return 0
+        fi
+    fi
+    
+    cat > "$pf" <<- PATTERNEOF
+# Pattern: ${name}
+
+**Created**: $(date +%Y-%m-%d)
+**Description**: ${desc}
+
+## Problem
+{What problem does this solve?}
+
+## Solution
+{The approach that works.}
+
+## When to Use
+- {Conditions}
+
+## When NOT to Use
+- {Anti-conditions}
+PATTERNEOF
+    echo -e "${GREEN}✅ Pattern saved: ${pf}${NC}"
+}
+
+# ── Show recent memories ────────────────────────────────────
+cmd_recent() {
+    local n="${1:-10}"
+    
+    echo -e "${CYAN}📋 Recent ${n} memories:${NC}"
+    echo ""
+    
+    # Recent patterns
+    if [ -d "$PATTERNS_DIR" ]; then
+        echo -e "${YELLOW}Patterns:${NC}"
+        ls -t "$PATTERNS_DIR"/*.md 2>/dev/null | head -"$n" | while read -r f; do
+            echo "  $(basename "$f" .md) ($(date -r "$f" "+%Y-%m-%d" 2>/dev/null || echo "unknown"))"
+        done
+        echo ""
+    fi
+    
+    # Recent execution logs
+    if [ -d "${MEMORY_DIR}/execution-logs" ]; then
+        echo -e "${YELLOW}Execution Logs:${NC}"
+        ls -t "${MEMORY_DIR}/execution-logs"/*.md 2>/dev/null | head -"$n" | while read -r f; do
+            echo "  $(basename "$f" .md)"
+        done
+        echo ""
+    fi
+    
+    # Recent improvements
+    if [ -d "${MEMORY_DIR}/improvements" ]; then
+        echo -e "${YELLOW}Improvements:${NC}"
+        ls -t "${MEMORY_DIR}/improvements"/*.json 2>/dev/null | head -"$n" | while read -r f; do
+            echo "  $(basename "$f" .json)"
+        done
+    fi
+}
+
+# ── Statistics ──────────────────────────────────────────────
+cmd_stats() {
+    echo -e "${CYAN}📊 Memory Statistics${NC}"
+    echo ""
+    
+    local kv_count=0
+    [ -f "${MEMORY_DIR}/kv-store.jsonl" ] && kv_count=$(wc -l < "${MEMORY_DIR}/kv-store.jsonl")
+    echo -e "  Key-value stores: ${kv_count}"
+    
+    local log_count=0
+    [ -d "${MEMORY_DIR}/execution-logs" ] && log_count=$(find "${MEMORY_DIR}/execution-logs" -name "*.md" 2>/dev/null | wc -l)
+    echo -e "  Execution logs: ${log_count}"
+    
+    local pattern_count=0
+    [ -d "$PATTERNS_DIR" ] && pattern_count=$(find "$PATTERNS_DIR" -name "*.md" 2>/dev/null | wc -l)
+    echo -e "  Patterns: ${pattern_count}"
+    
+    local imp_count=0
+    [ -d "${MEMORY_DIR}/improvements" ] && imp_count=$(find "${MEMORY_DIR}/improvements" -name "*.json" 2>/dev/null | wc -l)
+    echo -e "  Improvements: ${imp_count}"
+    
+    local total=$((kv_count + log_count + pattern_count + imp_count))
+    echo -e "  ${CYAN}Total memories: ${total}${NC}"
+}
+
+# ── Full-text search ────────────────────────────────────────
+cmd_search() {
+    local term="$1"
+    echo -e "${CYAN}🔍 Full-text search for: ${term}${NC}"
+    echo ""
+    
+    find "$MEMORY_DIR" -type f 2>/dev/null | while read -r f; do
+        if grep -qi "$term" "$f" 2>/dev/null; then
+            local rel="${f#${MEMORY_DIR}/}"
+            local matches
+            matches=$(grep -ci "$term" "$f" 2>/dev/null || echo 0)
+            echo -e "  ${GREEN}${matches}x${NC} ${rel}"
+        fi
+    done | sort -rn | head -20
+}
+
+# ── Main ────────────────────────────────────────────────────
+if [ $# -lt 1 ]; then
+    help
+    exit 1
+fi
+
+COMMAND="$1"
+shift
+
+case "$COMMAND" in
+    store)
+        cmd_store "$1" "$2"
+        ;;
+    get)
+        cmd_get "$1"
+        ;;
+    query)
+        cmd_query "$1"
+        ;;
+    log)
+        cmd_log "$1"
+        ;;
+    pattern)
+        cmd_pattern "$1" "$*"
+        ;;
+    recent)
+        cmd_recent "${1:-}"
+        ;;
+    stats)
+        cmd_stats
+        ;;
+    search)
+        cmd_search "$1"
+        ;;
+    *)
+        help
+        exit 1
+        ;;
+esac

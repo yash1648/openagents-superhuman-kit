@@ -58,6 +58,24 @@ This kit adds **16 components** that layer onto OpenAgents Control (OAC), transf
 
 ## 🎯 What's Included
 
+### ⚡ Runtime Tools (5 executable scripts)
+
+| Tool | Command | Super-Power |
+|------|---------|-------------|
+| **self-heal** | `./bin/self-heal --watch` | Continuously monitors executions, detects failures, auto-fixes agents/skills/context |
+| **agent-gen** | `./bin/agent-gen <name> <category>` | Dynamically generates new specialist agents from templates |
+| **composer** | `./bin/composer plan.json` | Reads composition plans and chains agents programmatically |
+| **memory** | `./bin/memory query <term>` | Cross-session persistent knowledge store with search |
+| **validate** | `./bin/validate` | Validates ALL agent/skill/context files for correctness |
+
+### 🧠 Commands (3 workflow commands)
+
+| Command | Description |
+|---------|-------------|
+| `superheal` | Triggers self-healing pipeline (scan → detect → fix → verify → log) |
+| `upgrade-self` | Triggers evolution pipeline (analyze → generate → validate → integrate) |
+| `compose` | Creates and executes multi-agent orchestration plans |
+
 ### Meta-Orchestrators (2)
 
 | Agent | What It Does | Super-Power |

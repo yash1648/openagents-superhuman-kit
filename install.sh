@@ -75,6 +75,19 @@ for ctx in system-design performance-patterns research-methodology memory-system
     cp "$KIT_DIR/context/core/standards/${ctx}.md" "$OAC_DIR/context/core/standards/" 2>/dev/null && echo -e "  ${GREEN}✅${NC} ${ctx}.md" || echo -e "  ${YELLOW}⚠${NC} ${ctx}.md (skipped)"
 done
 
+echo ""
+echo -e "${CYAN}Installing runtime tools...${NC}"
+
+mkdir -p "$OAC_DIR/bin"
+for tool in self-heal agent-gen composer memory validate; do
+    cp "$KIT_DIR/bin/${tool}" "$OAC_DIR/bin/" && chmod +x "$OAC_DIR/bin/${tool}" && echo -e "  ${GREEN}✅${NC} ${tool}" || echo -e "  ${YELLOW}⚠${NC} ${tool} (skipped)"
+done
+
+mkdir -p "$OAC_DIR/command"
+for cmd in superheal upgrade-self compose; do
+    cp "$KIT_DIR/commands/${cmd}.md" "$OAC_DIR/command/" && echo -e "  ${GREEN}✅${NC} ${cmd}" || echo -e "  ${YELLOW}⚠${NC} ${cmd} (skipped)"
+done
+
 # ── Verify ──────────────────────────────────────────────────
 echo ""
 echo -e "${CYAN}Verifying installation...${NC}"
@@ -106,12 +119,22 @@ check "$OAC_DIR/context/core/standards/research-methodology.md" "research-method
 check "$OAC_DIR/context/core/standards/memory-system.md" "memory-system"
 check "$OAC_DIR/context/core/standards/reinforcement-learning.md" "reinforcement-learning"
 
+echo -e "  ${YELLOW}Runtime Tools:${NC}"
+check "$OAC_DIR/bin/self-heal" "self-heal (executable)"
+check "$OAC_DIR/bin/agent-gen" "agent-gen (executable)"
+check "$OAC_DIR/bin/composer" "composer (executable)"
+check "$OAC_DIR/bin/memory" "memory (executable)"
+check "$OAC_DIR/bin/validate" "validate (executable)"
+check "$OAC_DIR/command/superheal.md" "superheal (command)"
+check "$OAC_DIR/command/upgrade-self.md" "upgrade-self (command)"
+check "$OAC_DIR/command/compose.md" "compose (command)"
+
 # ── Summary ─────────────────────────────────────────────────
 echo ""
 if [ $MISSING -eq 0 ]; then
     echo -e "${GREEN}╔══════════════════════════════════════════════════╗${NC}"
     echo -e "${GREEN}║   ✅ Installation Complete!                      ║${NC}"
-    echo -e "${GREEN}║   16 components installed successfully.          ║${NC}"
+    echo -e "${GREEN}║   24 components installed successfully.          ║${NC}"
     echo -e "${GREEN}╚══════════════════════════════════════════════════╝${NC}"
     echo ""
     echo -e "  Next steps:"

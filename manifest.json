@@ -127,7 +127,60 @@
           "description": "User feedback capture, preference learning, system improvement from corrections"
         }
       ]
+    },
+    "runtime": {
+      "count": 8,
+      "items": [
+        {
+          "name": "self-heal",
+          "type": "script",
+          "path": "bin/self-heal",
+          "description": "Self-healing engine — watches executions, detects failures, auto-fixes agents/skills/context"
+        },
+        {
+          "name": "agent-gen",
+          "type": "script",
+          "path": "bin/agent-gen",
+          "description": "Agent generator — creates new specialist agents from templates on-demand"
+        },
+        {
+          "name": "composer",
+          "type": "script",
+          "path": "bin/composer",
+          "description": "Workflow composer — reads composition plans and chains agents programmatically"
+        },
+        {
+          "name": "memory",
+          "type": "script",
+          "path": "bin/memory",
+          "description": "Memory store — cross-session persistent knowledge with query/recall"
+        },
+        {
+          "name": "validate",
+          "type": "script",
+          "path": "bin/validate",
+          "description": "Validation pipeline — validates all agent/skill/context files for correctness"
+        },
+        {
+          "name": "superheal",
+          "type": "command",
+          "path": "commands/superheal.md",
+          "description": "Command: trigger self-healing pipeline"
+        },
+        {
+          "name": "upgrade-self",
+          "type": "command",
+          "path": "commands/upgrade-self.md",
+          "description": "Command: trigger evolution pipeline"
+        },
+        {
+          "name": "compose",
+          "type": "command",
+          "path": "commands/compose.md",
+          "description": "Command: create and execute orchestration plans"
+        }
+      ]
     }
   },
-  "total_components": 16
+  "total_components": 24
 }
