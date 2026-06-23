@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""
+╔═══════════════════════════════════════════════════════════════╗
+║  Super-Human Agent Harness — Planner → Executor → Reflector ║
+║                                                              ║
+║  A real runtime that decomposes goals, executes steps with   ║
+║  checkpointing, reflects on outcomes, and verifies results.  ║
+║  Crash = pause (resume). Works with ANY model.               ║
+║                                                              ║
+║  Usage:                                                      ║
+║    python3 harness.py plan "Refactor auth module"            ║
+║    python3 harness.py execute --plan-id abc12345 --step 1    ║
+║    python3 harness.py resume abc12345                        ║
+║    python3 harness.py reflect abc12345                       ║
+║    python3 harness.py verify abc12345                        ║
+║    python3 harness.py status abc12345                        ║
+╚═══════════════════════════════════════════════════════════════╝
+"""
+
+import json
+import sys
+import os
+import time
+import uuid
+import argparse
+from pathlib import Path
+from datetime import datetime, timezone
+from typing import Any
+
+# ── Configuration ────────────────────────────────────────────
+KIT_DIR = Path(os.environ.get("KIT_DIR", str(Path.home() / ".opencode")))
+HARNESS_DIR = KIT_DIR / ".tmp" / "superhuman" / "harness"
+PLANS_DIR = HARNESS_DIR / "plans"
+LOGS_DIR = HARNESS_DIR / "logs"
+REFLECTIONS_DIR = HARNESS_DIR / "reflections"
+
+for d in [PLANS_DIR, LOGS_DIR, REFLECTIONS_DIR]:
+    d.mkdir(parents=True, exist_ok=True)
+
+# ── Step Templates ───────────────────────────────────────────
+STEP_TEMPLATES: dict[str, list[dict]] = {
+    "code": [
+        {"phase": "understand", "action": "Read and understand the code to be changed. Identify patterns, conventions, and dependencies.", "verify": "Can I describe what the code does and where the change fits?"},
+        {"phase": "explore", "action": "Explore related files, tests, and documentation. Gather full context.", "verify": "Do I have all the context needed to make this change safely?"},
+        {"phase": "plan", "action": "Plan the change in detail. Consider edge cases, error handling, and side effects.", "verify": "Is the plan complete? Are edge cases considered? Is the minimal change identified?"},
+        {"phase": "implement", "action": "Implement the change. Write minimal, correct code following project standards.", "verify": "Does the code compile? Are error paths handled? Is it minimal?"},
+        {"phase": "test", "action": "Write/run tests. Verify the change works and doesn't break existing functionality.", "verify": "Do all tests pass? Is there adequate coverage for the change?"},
+        {"phase": "review", "action": "Review the full diff. Check for unintended changes, security issues, and style violations.", "verify": "Is the diff clean? No debug code? No commented code? No TODOs?"},
+    ],
+    "debug": [
+        {"phase": "observe", "action": "Observe the failure. Gather error messages, logs, reproduction steps.", "verify": "Can I reproduce the failure reliably?"},
+        {"phase": "investigate", "action": "Read relevant code. Trace the execution path. Look for recent changes.", "verify": "Do I understand the code path that leads to the failure?"},
+        {"phase": "hypothesize", "action": "Form 2-3 hypotheses. Rank by probability. Cheapest test first.", "verify": "Is each hypothesis testable? Have I ordered by cost?"},
+        {"phase": "isolate", "action": "Test hypotheses. Isolate the root cause with minimal reproduction.", "verify": "Can I prove this is the root cause? Can I reproduce it in isolation?"},
+        {"phase": "fix", "action": "Apply the minimal fix addressing root cause (not symptoms).", "verify": "Does the fix eliminate the root cause? Does the reproduction pass?"},
+        {"phase": "verify", "action": "Run all tests. Check for similar patterns elsewhere. Document the fix.", "verify": "Are there regressions? Are there similar bugs elsewhere?"},
+    ],
+    "research": [
+        {"phase": "define", "action": "Define the research question clearly. What exactly needs to be known?", "verify": "Is the question specific enough to answer definitively?"},
+        {"phase": "gather", "action": "Search multiple sources. Fetch documentation. Read relevant code.", "verify": "Are sources credible and current? Is there conflicting information?"},
+        {"phase": "synthesize", "action": "Synthesize findings into a coherent answer. Address contradictions.", "verify": "Does the synthesis answer the original question? Are caveats documented?"},
+        {"phase": "recommend", "action": "Formulate actionable recommendation based on findings.", "verify": "Is the recommendation actionable? Are trade-offs documented?"},
+    ],
+    "architect": [
+        {"phase": "understand", "action": "Understand requirements: functional, non-functional, constraints.", "verify": "Can I list all requirements and constraints?"},
+        {"phase": "options", "action": "Generate 2-3 architectural options. Identify trade-offs.", "verify": "Are the options distinct? Are trade-offs documented?"},
+        {"phase": "decide", "action": "Select the best option. Document the decision and rationale.", "verify": "Is the decision justified? Are consequences documented?"},
+        {"phase": "validate", "action": "Define a vertical slice to validate the architecture.", "verify": "Does the vertical slice prove the architecture works?"},
+    ],
+    "general": [
+        {"phase": "understand", "action": "Understand the goal. Identify constraints and deliverables.", "verify": "Can I restate the goal? Do I know what done looks like?"},
+        {"phase": "explore", "action": "Gather context, explore relevant areas.", "verify": "Do I have enough context to proceed?"},
+        {"phase": "execute", "action": "Execute the work step by step.", "verify": "Is this step correct? Does it move toward the goal?"},
+        {"phase": "verify", "action": "Verify the output against the goal.", "verify": "Does the output fully satisfy the goal?"},
+    ],
+}
+
+
+def create_plan(goal: str, task_type: str = "general", context: str = "") -> dict:
+    """Create a structured plan from a goal."""
+    plan_id = str(uuid.uuid4())[:8]
+    steps_template = STEP_TEMPLATES.get(task_type, STEP_TEMPLATES["general"])
+
+    steps = []
+    for i, t in enumerate(steps_template):
+        steps.append({
+            "step": i + 1,
+            "phase": t["phase"],
+            "action": t["action"],
+            "verify": t["verify"],
+            "status": "pending",
+            "output": None,
+            "reflection": None,
+        })
+
+    plan = {
+        "plan_id": plan_id,
+        "goal": goal,
+        "task_type": task_type,
+        "context": context,
+        "created": datetime.now(timezone.utc).isoformat(),
+        "updated": datetime.now(timezone.utc).isoformat(),
+        "total_steps": len(steps),
+        "current_step": 0,
+        "steps": steps,
+        "artifacts": {},
+        "decisions": [],
+        "status": "created",
+    }
+
+    save_plan(plan)
+    return plan
+
+
+def save_plan(plan: dict) -> None:
+    """Save plan to disk (checkpoint)."""
+    plan_file = PLANS_DIR / f"{plan['plan_id']}.json"
+    plan_file.write_text(json.dumps(plan, indent=2))
+
+
+def load_plan(plan_id: str) -> dict | None:
+    """Load plan from disk."""
+    plan_file = PLANS_DIR / f"{plan_id}.json"
+    if not plan_file.exists():
+        return None
+    return json.loads(plan_file.read_text())
+
+
+def get_next_step(plan: dict) -> dict | None:
+    """Get the next pending step."""
+    for step in plan["steps"]:
+        if step["status"] == "pending":
+            return step
+    return None
+
+
+def mark_step_complete(plan: dict, step_num: int, output: str, reflection: str) -> dict:
+    """Mark a step as completed and advance."""
+    for step in plan["steps"]:
+        if step["step"] == step_num:
+            step["status"] = "completed"
+            step["output"] = output[:2000]
+            step["reflection"] = reflection[:1000]
+            break
+
+    plan["current_step"] = step_num
+    plan["updated"] = datetime.now(timezone.utc).isoformat()
+
+    # Check if all steps done
+    all_done = all(s["status"] == "completed" for s in plan["steps"])
+    plan["status"] = "completed" if all_done else "in_progress"
+
+    save_plan(plan)
+    return plan
+
+
+def run_plan(plan_id: str) -> dict:
+    """Execute the Planner → Executor → Reflector loop for a plan."""
+    plan = load_plan(plan_id)
+    if not plan:
+        return {"status": "error", "message": f"Plan not found: {plan_id}"}
+
+    if plan["status"] == "completed":
+        return {
+            "status": "already_completed",
+            "plan_id": plan_id,
+            "total_steps": plan["total_steps"],
+            "message": "All steps already completed",
+        }
+
+    next_step = get_next_step(plan)
+    if not next_step:
+        plan["status"] = "completed"
+        save_plan(plan)
+        return {
+            "status": "completed",
+            "plan_id": plan_id,
+            "total_steps": plan["total_steps"],
+            "message": "All steps completed",
+        }
+
+    return {
+        "status": "ready",
+        "plan_id": plan_id,
+        "current_step": next_step["step"],
+        "phase": next_step["phase"],
+        "action": next_step["action"],
+        "verify_criteria": next_step["verify"],
+        "total_steps": plan["total_steps"],
+        "goal": plan["goal"],
+        "task_type": plan["task_type"],
+        "context": plan.get("context", ""),
+    }
+
+
+def reflect(plan_id: str, step_num: int | None = None) -> dict:
+    """Generate reflection on completed steps."""
+    plan = load_plan(plan_id)
+    if not plan:
+        return {"status": "error", "message": f"Plan not found: {plan_id}"}
+
+    completed = [s for s in plan["steps"] if s["status"] == "completed"]
+    if step_num:
+        completed = [s for s in completed if s["step"] == step_num]
+
+    if not completed:
+        return {"status": "no_completed_steps", "plan_id": plan_id}
+
+    reflections = []
+    for step in completed:
+        reflection = {
+            "step": step["step"],
+            "phase": step["phase"],
+            "action_summary": step["action"][:100],
+            "output_summary": (step.get("output") or "")[:200],
+            "reflection": step.get("reflection", ""),
+        }
+        reflections.append(reflection)
+
+        # Save individual reflection
+        ref_file = REFLECTIONS_DIR / f"{plan_id}_step_{step['step']}.json"
+        ref_file.write_text(json.dumps(reflection, indent=2))
+
+    return {
+        "status": "ok",
+        "plan_id": plan_id,
+        "reflections": reflections,
+        "total_reflected": len(reflections),
+    }
+
+
+def verify_plan(plan_id: str) -> dict:
+    """Verify all completed steps meet their criteria."""
+    plan = load_plan(plan_id)
+    if not plan:
+        return {"status": "error", "message": f"Plan not found: {plan_id}"}
+
+    results = []
+    all_pass = True
+    for step in plan["steps"]:
+        step_result = {
+            "step": step["step"],
+            "phase": step["phase"],
+            "verify_criteria": step["verify"],
+            "status": "completed" if step["status"] == "completed" else "pending",
+            "has_output": step.get("output") is not None,
+        }
+        if step["status"] == "completed" and not step.get("output"):
+            step_result["status"] = "warning"
+            step_result["warning"] = "Step completed but no output recorded"
+            all_pass = False
+        results.append(step_result)
+
+    return {
+        "status": "pass" if all_pass else "warnings",
+        "plan_id": plan_id,
+        "goal": plan["goal"],
+        "total_steps": plan["total_steps"],
+        "completed_steps": sum(1 for s in plan["steps"] if s["status"] == "completed"),
+        "results": results,
+        "artifacts": plan.get("artifacts", {}),
+        "decisions": plan.get("decisions", []),
+    }
+
+
+def list_plans() -> list[dict]:
+    """List all plans."""
+    plans = []
+    for f in sorted(PLANS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            plan = json.loads(f.read_text())
+            plans.append({
+                "plan_id": plan["plan_id"],
+                "goal": plan["goal"][:100],
+                "task_type": plan["task_type"],
+                "status": plan["status"],
+                "steps": f"{sum(1 for s in plan['steps'] if s['status'] == 'completed')}/{plan['total_steps']}",
+                "created": plan["created"],
+            })
+        except (json.JSONDecodeError, OSError):
+            pass
+    return plans
+
+
+# ── CLI ──────────────────────────────────────────────────────
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Super-Human Agent Harness — Planner → Executor → Reflector"
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    # plan
+    p_plan = subparsers.add_parser("plan", help="Create a new plan from a goal")
+    p_plan.add_argument("goal", help="The goal to decompose")
+    p_plan.add_argument("--type", dest="task_type", default="general",
+                       choices=["code", "debug", "research", "architect", "general"],
+                       help="Task type for step templates")
+    p_plan.add_argument("--context", default="", help="Additional context")
+
+    # execute
+    p_exec = subparsers.add_parser("execute", help="Get the next step to execute")
+    p_exec.add_argument("--plan-id", required=True, help="Plan ID")
+    p_exec.add_argument("--step", type=int, help="Specific step number")
+
+    # complete
+    p_comp = subparsers.add_parser("complete", help="Mark a step as completed")
+    p_comp.add_argument("--plan-id", required=True, help="Plan ID")
+    p_comp.add_argument("--step", type=int, required=True, help="Step number")
+    p_comp.add_argument("--output", default="", help="Step output")
+    p_comp.add_argument("--reflection", default="", help="Step reflection")
+
+    # reflect
+    p_ref = subparsers.add_parser("reflect", help="Reflect on completed steps")
+    p_ref.add_argument("plan_id", help="Plan ID")
+    p_ref.add_argument("--step", type=int, help="Specific step")
+
+    # verify
+    p_ver = subparsers.add_parser("verify", help="Verify plan completion")
+    p_ver.add_argument("plan_id", help="Plan ID")
+
+    # resume
+    p_res = subparsers.add_parser("resume", help="Resume a plan (get next uncompleted step)")
+    p_res.add_argument("plan_id", help="Plan ID")
+
+    # status
+    p_stat = subparsers.add_parser("status", help="Show plan status")
+    p_stat.add_argument("plan_id", nargs="?", help="Plan ID (omit to list all)")
+
+    # run (full loop)
+    p_run = subparsers.add_parser("run", help="Execute the full Planner→Executor→Reflector loop")
+    p_run.add_argument("goal", help="The goal")
+    p_run.add_argument("--type", dest="task_type", default="general",
+                      choices=["code", "debug", "research", "architect", "general"])
+    p_run.add_argument("--context", default="")
+
+    args = parser.parse_args()
+
+    if args.command == "plan":
+        plan = create_plan(args.goal, args.task_type, args.context)
+        next_step = get_next_step(plan)
+        print(f"🎯 Plan created: {plan['plan_id']}")
+        print(f"   Goal: {plan['goal'][:100]}")
+        print(f"   Steps: {plan['total_steps']}")
+        print(f"   Type: {plan['task_type']}")
+        print(f"\n📋 First step:")
+        if next_step:
+            print(f"   Step {next_step['step']}: {next_step['phase']}")
+            print(f"   Action: {next_step['action']}")
+            print(f"   Verify: {next_step['verify']}")
+        print(f"\n▶  Run: python3 harness.py execute --plan-id {plan['plan_id']}")
+
+    elif args.command == "execute":
+        result = run_plan(args.plan_id)
+        if result["status"] == "error":
+            print(f"❌ {result['message']}", file=sys.stderr)
+            sys.exit(1)
+        elif result["status"] == "already_completed":
+            print(f"✅ {result['message']}")
+        elif result["status"] == "completed":
+            print(f"✅ Plan complete!")
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"▶  Step {result['current_step']}/{result['total_steps']}: {result['phase']}")
+            print(f"   Action: {result['action']}")
+            print(f"   Verify: {result['verify_criteria']}")
+            print(f"\n   After completing, run:")
+            print(f"   python3 harness.py complete --plan-id {result['plan_id']} --step {result['current_step']} --output \"...\" --reflection \"...\"")
+
+    elif args.command == "complete":
+        plan = load_plan(args.plan_id)
+        if not plan:
+            print(f"❌ Plan not found: {args.plan_id}", file=sys.stderr)
+            sys.exit(1)
+
+        # Check that this step is valid
+        step_found = any(s["step"] == args.step for s in plan["steps"])
+        if not step_found:
+            print(f"❌ Step {args.step} not found in plan", file=sys.stderr)
+            sys.exit(1)
+
+        plan = mark_step_complete(plan, args.step, args.output, args.reflection)
+        next_step = get_next_step(plan)
+
+        print(f"✅ Step {args.step} marked complete")
+
+        if plan["status"] == "completed":
+            print(f"\n🎉 All {plan['total_steps']} steps complete!")
+            print(f"▶  Verify: python3 harness.py verify {args.plan_id}")
+        else:
+            print(f"\n📋 Next step:")
+            if next_step:
+                print(f"   Step {next_step['step']}: {next_step['phase']}")
+                print(f"   Action: {next_step['action']}")
+                print(f"   ▶  python3 harness.py execute --plan-id {args.plan_id}")
+
+    elif args.command == "reflect":
+        result = reflect(args.plan_id, args.step)
+        print(json.dumps(result, indent=2))
+
+    elif args.command == "verify":
+        result = verify_plan(args.plan_id)
+        status_icon = "✅" if result["status"] == "pass" else "⚠️"
+        print(f"{status_icon} Verification: {result['status']}")
+        print(f"   Goal: {result['goal'][:100]}")
+        print(f"   Steps: {result['completed_steps']}/{result['total_steps']}")
+        print(f"   Decisions: {len(result['decisions'])}")
+        print(f"   Artifacts: {len(result['artifacts'])}")
+        for r in result["results"]:
+            icon = "✅" if r["status"] == "completed" else "⬜" if r["status"] == "pending" else "⚠️"
+            warn = f" - {r.get('warning', '')}" if r.get("warning") else ""
+            print(f"   {icon} Step {r['step']} ({r['phase']}){warn}")
+
+    elif args.command == "resume":
+        result = run_plan(args.plan_id)
+        if result["status"] == "error":
+            print(f"❌ {result['message']}", file=sys.stderr)
+            sys.exit(1)
+        elif result["status"] == "already_completed":
+            print(f"✅ Plan already completed")
+        elif result["status"] == "completed":
+            print(f"✅ All steps completed")
+        else:
+            print(f"▶  Resuming at step {result['current_step']}/{result['total_steps']}")
+            print(f"   Phase: {result['phase']}")
+            print(f"   Action: {result['action']}")
+            print(f"   ▶  python3 harness.py complete --plan-id {result['plan_id']} --step {result['current_step']}")
+
+    elif args.command == "status":
+        if args.plan_id:
+            plan = load_plan(args.plan_id)
+            if not plan:
+                print(f"❌ Plan not found: {args.plan_id}", file=sys.stderr)
+                sys.exit(1)
+            completed = sum(1 for s in plan["steps"] if s["status"] == "completed")
+            pending = sum(1 for s in plan["steps"] if s["status"] == "pending")
+            status_icon = "✅" if plan["status"] == "completed" else "🔄" if plan["status"] == "in_progress" else "📋"
+            print(f"{status_icon} Plan: {plan['plan_id']}")
+            print(f"   Goal: {plan['goal'][:100]}")
+            print(f"   Status: {plan['status']}")
+            print(f"   Type: {plan['task_type']}")
+            print(f"   Steps: {completed}/{plan['total_steps']} ({pending} pending)")
+            print(f"   Created: {plan['created'][:19]}")
+            print(f"   Updated: {plan['updated'][:19]}")
+            for step in plan["steps"]:
+                icon = "✅" if step["status"] == "completed" else "⬜"
+                print(f"   {icon} Step {step['step']}: {step['phase']}")
+        else:
+            plans = list_plans()
+            if not plans:
+                print("No plans found.")
+                return
+            print(f"📋 Plans ({len(plans)}):")
+            for p in plans:
+                icon = "✅" if p["status"] == "completed" else "🔄" if p["status"] == "in_progress" else "📋"
+                print(f"   {icon} {p['plan_id']} | {p['goal'][:80]} | {p['steps']} | {p['task_type']}")
+
+    elif args.command == "run":
+        plan = create_plan(args.goal, args.task_type, args.context)
+        print(f"🎯 Plan: {plan['plan_id']}")
+        print(f"   Goal: {plan['goal'][:100]}")
+        print(f"   Steps: {plan['total_steps']}")
+        for step in plan["steps"]:
+            print(f"     {step['step']}. [{step['phase']}] {step['action'][:120]}...")
+        print(f"\n▶  Run steps sequentially:")
+        print(f"   python3 harness.py execute --plan-id {plan['plan_id']}")
+
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()

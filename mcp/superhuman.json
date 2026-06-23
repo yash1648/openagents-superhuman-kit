@@ -1,0 +1,38 @@
+{
+  "name": "superhuman-mcp",
+  "description": "Super-Human Runtime Engine — makes ANY model perform at super-human level through enforced reasoning discipline, verification gates, checkpointing, context management, and cross-session memory",
+  "type": "mcp-server",
+  "command": {
+    "type": "python3",
+    "args": ["{kit_dir}/mcp/superhuman_server.py"]
+  },
+  "env": {
+    "KIT_DIR": "{kit_dir}"
+  },
+  "tools": [
+    {
+      "name": "think",
+      "description": "Per-turn reasoning loop: ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY. Call this at the START of every reasoning turn to enforce super-human discipline. The model must follow the loop — DO NOT skip VERIFY."
+    },
+    {
+      "name": "plan",
+      "description": "Decompose a goal into ordered, verifiable steps with checkpointing. Call this at the START of any complex multi-step task. Produces a plan file that survives crashes."
+    },
+    {
+      "name": "checkpoint",
+      "description": "Save/restore execution state. Call CHECKPOINT SAVE before any risky operation. Call CHECKPOINT RESTORE to resume after interruption. Crash = pause, not failure."
+    },
+    {
+      "name": "digest",
+      "description": "Compress conversation history preserving decisions, findings, artifacts. Call when context is growing large to prevent overflow. The plan is never compressed."
+    },
+    {
+      "name": "verify",
+      "description": "Verification gate. Call BEFORE declaring any work complete. Checks output against criteria using: 'should be', 'to verify', 'to ensure', 'to confirm', 'to make sure'."
+    },
+    {
+      "name": "learn",
+      "description": "Cross-session persistent memory. Store learnings that survive beyond the current session. Query past learnings to avoid repeating mistakes. The system improves over time."
+    }
+  ]
+}

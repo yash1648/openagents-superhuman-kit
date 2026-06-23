@@ -31,9 +31,12 @@ echo ""
 # ── Confirm ─────────────────────────────────────────────────
 echo -e "This will install into: ${CYAN}${OAC_DIR}${NC}"
 echo -e "  • ${CYAN}6${NC} new subagents"
-echo -e "  • ${CYAN}5${NC} new skills"
+echo -e "  • ${CYAN}5${NC} new skills (original)"
+echo -e "  • ${CYAN}5${NC} new super-human skills"
 echo -e "  • ${CYAN}5${NC} new context standards"
 echo -e "  • ${CYAN}2${NC} meta-orchestrators"
+echo -e "  • ${CYAN}1${NC} MCP server (6 runtime tools)"
+echo -e "  • ${CYAN}2${NC} runtime harnesses"
 echo ""
 echo -ne "${YELLOW}Continue? [Y/n]${NC} "
 read -r REPLY
@@ -88,6 +91,26 @@ for cmd in superheal upgrade-self compose; do
     cp "$KIT_DIR/commands/${cmd}.md" "$OAC_DIR/command/" && echo -e "  ${GREEN}✅${NC} ${cmd}" || echo -e "  ${YELLOW}⚠${NC} ${cmd} (skipped)"
 done
 
+echo ""
+echo -e "${CYAN}Installing MCP server...${NC}"
+mkdir -p "$OAC_DIR/mcp"
+cp "$KIT_DIR/mcp/superhuman_server.py" "$OAC_DIR/mcp/" && chmod +x "$OAC_DIR/mcp/superhuman_server.py" && echo -e "  ${GREEN}✅${NC} superhuman_server.py" || echo -e "  ${YELLOW}⚠${NC} superhuman_server.py (skipped)"
+cp "$KIT_DIR/mcp/superhuman.json" "$OAC_DIR/mcp/" && echo -e "  ${GREEN}✅${NC} superhuman.json" || echo -e "  ${YELLOW}⚠${NC} superhuman.json (skipped)"
+
+echo ""
+echo -e "${CYAN}Installing super-human runtime harnesses...${NC}"
+mkdir -p "$OAC_DIR/bin"
+for tool in harness orchestrate; do
+    cp "$KIT_DIR/bin/${tool}" "$OAC_DIR/bin/" && chmod +x "$OAC_DIR/bin/${tool}" && echo -e "  ${GREEN}✅${NC} ${tool}" || echo -e "  ${YELLOW}⚠${NC} ${tool} (skipped)"
+done
+
+echo ""
+echo -e "${CYAN}Installing super-human reasoning skills...${NC}"
+for skill in superhuman-think superhuman-code superhuman-debug superhuman-architect superhuman-verify; do
+    mkdir -p "$OAC_DIR/skills/${skill}"
+    cp "$KIT_DIR/skills/${skill}/SKILL.md" "$OAC_DIR/skills/${skill}/" && echo -e "  ${GREEN}✅${NC} ${skill}" || echo -e "  ${YELLOW}⚠${NC} ${skill} (skipped)"
+done
+
 # ── Verify ──────────────────────────────────────────────────
 echo ""
 echo -e "${CYAN}Verifying installation...${NC}"
@@ -112,6 +135,19 @@ check "$OAC_DIR/skills/architecture-design/SKILL.md" "architecture-design"
 check "$OAC_DIR/skills/agent-orchestration/SKILL.md" "agent-orchestration"
 check "$OAC_DIR/skills/self-improvement/SKILL.md" "self-improvement"
 
+echo -e "  ${YELLOW}Super-Human Skills:${NC}"
+check "$OAC_DIR/skills/superhuman-think/SKILL.md" "superhuman-think"
+check "$OAC_DIR/skills/superhuman-code/SKILL.md" "superhuman-code"
+check "$OAC_DIR/skills/superhuman-debug/SKILL.md" "superhuman-debug"
+check "$OAC_DIR/skills/superhuman-architect/SKILL.md" "superhuman-architect"
+check "$OAC_DIR/skills/superhuman-verify/SKILL.md" "superhuman-verify"
+
+echo -e "  ${YELLOW}MCP Runtime:${NC}"
+check "$OAC_DIR/mcp/superhuman_server.py" "MCP server (superhuman)"
+check "$OAC_DIR/mcp/superhuman.json" "MCP config (superhuman)"
+check "$OAC_DIR/bin/harness" "harness (executable)"
+check "$OAC_DIR/bin/orchestrate" "orchestrate (executable)"
+
 echo -e "  ${YELLOW}Context:${NC}"
 check "$OAC_DIR/context/core/standards/system-design.md" "system-design"
 check "$OAC_DIR/context/core/standards/performance-patterns.md" "performance-patterns"
@@ -134,7 +170,7 @@ echo ""
 if [ $MISSING -eq 0 ]; then
     echo -e "${GREEN}╔══════════════════════════════════════════════════╗${NC}"
     echo -e "${GREEN}║   ✅ Installation Complete!                      ║${NC}"
-    echo -e "${GREEN}║   24 components installed successfully.          ║${NC}"
+    echo -e "${GREEN}║   32 components installed successfully.          ║${NC}"
     echo -e "${GREEN}╚══════════════════════════════════════════════════╝${NC}"
     echo ""
     echo -e "  Next steps:"

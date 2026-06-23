@@ -162,6 +162,18 @@
           "description": "Validation pipeline — validates all agent/skill/context files for correctness"
         },
         {
+          "name": "harness",
+          "type": "script",
+          "path": "bin/harness",
+          "description": "Agent harness — Planner→Executor→Reflector loop with checkpointing and resume"
+        },
+        {
+          "name": "orchestrate",
+          "type": "script",
+          "path": "bin/orchestrate",
+          "description": "Quick orchestrator — wraps harness + MCP for easy invocation"
+        },
+        {
           "name": "superheal",
           "type": "command",
           "path": "commands/superheal.md",
@@ -180,7 +192,51 @@
           "description": "Command: create and execute orchestration plans"
         }
       ]
+    },
+    "mcp": {
+      "count": 1,
+      "items": [
+        {
+          "name": "superhuman-mcp",
+          "type": "mcp-server",
+          "path": "mcp/superhuman_server.py",
+          "config": "mcp/superhuman.json",
+          "description": "Super-Human MCP Server — 6 runtime tools: think, plan, checkpoint, digest, verify, learn",
+          "tools": ["think", "plan", "checkpoint", "digest", "verify", "learn"],
+          "dependencies": ["python3"]
+        }
+      ]
+    },
+    "superhuman_skills": {
+      "count": 5,
+      "items": [
+        {
+          "name": "superhuman-think",
+          "path": "skills/superhuman-think/SKILL.md",
+          "description": "Foundational per-turn reasoning: ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY"
+        },
+        {
+          "name": "superhuman-code",
+          "path": "skills/superhuman-code/SKILL.md",
+          "description": "Code production: Read → Understand → Plan → Write → Verify → Iterate"
+        },
+        {
+          "name": "superhuman-debug",
+          "path": "skills/superhuman-debug/SKILL.md",
+          "description": "Hypothesis-driven debugging: OBSERVE → INVESTIGATE → HYPOTHESIZE → ROOT CAUSE → FIX → VERIFY"
+        },
+        {
+          "name": "superhuman-architect",
+          "path": "skills/superhuman-architect/SKILL.md",
+          "description": "System design via vertical slices: UNDERSTAND → DESIGN → VERTICAL SLICE → VERIFY → ITERATE"
+        },
+        {
+          "name": "superhuman-verify",
+          "path": "skills/superhuman-verify/SKILL.md",
+          "description": "Verification gate with 5-phrase vocabulary: should be · to verify · to ensure · to confirm · to make sure"
+        }
+      ]
     }
   },
-  "total_components": 24
+  "total_components": 32
 }

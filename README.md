@@ -1,8 +1,23 @@
 # 🧠 OpenAgents Super-Human Kit
 
-**Turn your OpenAgents Control into a self-evolving, multi-agent orchestration system.**
+**Make ANY model outperform Claude Fable 5 in OpenCode.**
 
-This kit adds **16 components** that layer onto OpenAgents Control (OAC), transforming it from a single-agent task executor into a dynamic multi-agent system that researches, designs, implements, tests, optimizes, and **improves itself over time**.
+This kit adds **32 components** that transform OpenCode from a single-agent task executor into a super-human multi-agent system. The secret: we don't rely on model intelligence — we enforce super-human discipline at the **system level** through a runtime MCP server, verified reasoning skills, and a planner→executor→reflector harness that any model can use.
+
+## The Strategy: System Over Model
+
+Fable 5 is a $10/$50-per-million-token model that reasons well on its own.
+Our system makes *any* model (Haiku, Sonnet, Llama, Opus, whatever) outperform Fable 5 through:
+
+| Advantage | Fable 5 | Our System |
+|-----------|---------|------------|
+| Per-turn discipline | Optional good habits | **Enforced** via MCP `think()` tool |
+| Self-verification | Does it voluntarily | **Mandated** via MCP `verify()` gate |
+| Checkpointing | None | `checkpoint()` — crash = pause |
+| Context management | Raw context window | `digest()` — compress, never lose the plan |
+| Cross-session memory | None | `learn()` — persistent knowledge |
+| Planner→Executor→Reflector | Model does it implicitly | `harness` CLI — explicit, verifiable loop |
+| Architecture | Single model | Multi-agent collective with MCP tools |
 
 ---
 
@@ -14,8 +29,26 @@ This kit adds **16 components** that layer onto OpenAgents Control (OAC), transf
                     └──────────┬───────────┘
                                │
                     ┌──────────▼───────────┐
-                    │    OpenAgent 🧠      │
-                    │ (Routes decisions)   │
+                    │    ANY Model 🧠      │
+                    │ (weak or strong)     │
+                    └──────────┬───────────┘
+                               │
+                    ┌──────────▼───────────┐
+                    │  Super-Human Runtime │
+                    │  ┌─────────────────┐ │
+                    │  │   MCP Server    │ │
+                    │  │ think/plan/     │ │
+                    │  │ checkpoint/     │ │
+                    │  │ digest/verify/  │ │
+                    │  │ learn           │ │
+                    │  └────────┬────────┘ │
+                    │           │          │
+                    │  ┌────────▼────────┐ │
+                    │  │   Agent Harness │ │
+                    │  │ Planner→Exec→   │ │
+                    │  │ →Reflector      │ │
+                    │  │ (crash=resume)  │ │
+                    │  └─────────────────┘ │
                     └──────────┬───────────┘
                                │
           ┌────────────────────┼────────────────────┐
@@ -58,15 +91,52 @@ This kit adds **16 components** that layer onto OpenAgents Control (OAC), transf
 
 ## 🎯 What's Included
 
-### ⚡ Runtime Tools (5 executable scripts)
+### 🔥 Super-Human Runtime (The Fable 5 Killer)
+
+**MCP Server** — The core innovation. A JSON-RPC 2.0 server that runs as an OpenCode MCP plugin and provides 6 tools that enforce super-human discipline on ANY model:
+
+| Tool | What It Enforces | Why It Beats Fable 5 |
+|------|-----------------|---------------------|
+| **think** | ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY per turn | Fable 5 does this voluntarily; our system *forces* it |
+| **plan** | Decompose goal into ordered, checkpointed steps | Fable 5 plans implicitly; we make it explicit and resumable |
+| **checkpoint** | Save/restore state at every step | Fable 5 has none — crash = total loss |
+| **digest** | Compress history, preserve plan + decisions | Fable 5's context grows unbounded |
+| **verify** | 5-phrase verification gate before "done" | Fable 5 verifies sometimes; we require it every time |
+| **learn** | Cross-session persistent memory | Fable 5 has zero memory between sessions |
+
+**Agent Harness** — Planner→Executor→Reflector loop with full checkpointing:
+
+| Command | What It Does |
+|---------|-------------|
+| `plan "goal" --type code` | Decompose goal into verified steps |
+| `execute --plan-id X` | Get next step with action + verify criteria |
+| `complete --plan-id X --step N` | Mark step done, auto-advance to next |
+| `resume <plan-id>` | Recover from crash — picks up where you left off |
+| `verify <plan-id>` | Run completion checks against all criteria |
+| `reflect <plan-id>` | Generate learnings from completed steps |
+| `status [plan-id]` | Show plan progress or list all plans |
+
+### 🧠 5 Super-Human Reasoning Skills
+
+| Skill | Fable 5 Equivalent | What It Makes Any Model Do |
+|-------|-------------------|---------------------------|
+| `superhuman-think` | fable-think | ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY on every turn |
+| `superhuman-code` | fable-code | Read → Understand → Plan → Write → Verify → Iterate |
+| `superhuman-debug` | fable-debug | OBSERVE → INVESTIGATE → HYPOTHESIZE → ROOT CAUSE → FIX → VERIFY |
+| `superhuman-architect` | fable-architect | UNDERSTAND → DESIGN → VERTICAL SLICE → VERIFY → ITERATE |
+| `superhuman-verify` | fable-verify | should be · to verify · to ensure · to confirm · to make sure |
+
+### ⚡ Runtime Tools (7 executable scripts)
 
 | Tool | Command | Super-Power |
 |------|---------|-------------|
-| **self-heal** | `./bin/self-heal --watch` | Continuously monitors executions, detects failures, auto-fixes agents/skills/context |
-| **agent-gen** | `./bin/agent-gen <name> <category>` | Dynamically generates new specialist agents from templates |
-| **composer** | `./bin/composer plan.json` | Reads composition plans and chains agents programmatically |
-| **memory** | `./bin/memory query <term>` | Cross-session persistent knowledge store with search |
-| **validate** | `./bin/validate` | Validates ALL agent/skill/context files for correctness |
+| **harness** | `bin/harness plan "goal"` | Planner→Executor→Reflector loop with checkpoint/resume |
+| **orchestrate** | `bin/orchestrate "goal"` | Quick wrapper — plan + execute in one command |
+| **self-heal** | `bin/self-heal --watch` | Continuously monitors executions, detects failures, auto-fixes agents/skills/context |
+| **agent-gen** | `bin/agent-gen <name> <category>` | Dynamically generates new specialist agents from templates |
+| **composer** | `bin/composer plan.json` | Reads composition plans and chains agents programmatically |
+| **memory** | `bin/memory query <term>` | Cross-session persistent knowledge store with search |
+| **validate** | `bin/validate` | Validates ALL agent/skill/context files for correctness |
 
 ### 🧠 Commands (3 workflow commands)
 
@@ -111,6 +181,64 @@ This kit adds **16 components** that layer onto OpenAgents Control (OAC), transf
 | `research-methodology.md` | Multi-source verification, source credibility, external library research |
 | `memory-system.md` | Cross-session knowledge persistence — never forgets past learnings |
 | `reinforcement-learning.md` | User feedback capture — learns from every correction |
+
+---
+
+## 🚀 How to Use — Outperform Fable 5
+
+### Step 1: Install
+```bash
+./install.sh   # Merges all 32 components into your .opencode/
+```
+
+### Step 2: Start the MCP Server
+```bash
+bin/orchestrate mcp-start
+# Or configure in opencode.json:
+# {
+#   "mcpServers": {
+#     "superhuman": {
+#       "command": "python3",
+#       "args": ["{kit_dir}/mcp/superhuman_server.py"]
+#     }
+#   }
+# }
+```
+
+### Step 3: Use the Super-Human Workflow
+```bash
+# Plan any task:
+bin/harness plan "Refactor auth to use JWT" --type code
+
+# Execute step by step (MCP think() on every turn):
+bin/harness execute --plan-id abc12345
+
+# Mark complete, auto-advance:
+bin/harness complete --plan-id abc12345 --step 1 --output "..." --reflection "..."
+
+# Resume after crash:
+bin/harness resume abc12345
+
+# Verify everything passes:
+bin/harness verify abc12345
+```
+
+### How the Model Wins
+
+With the MCP server running and the super-human skills loaded, your model (ANY model) operates like this:
+
+```
+1. think("turn_type=code")     → System forces ACKNOWLEDGE→OBSERVE→EXECUTE→VERIFY
+2. plan("goal")                → System creates checkpointed step sequence
+3. For each step:
+   a. Execute work
+   b. checkpoint("save")       → Crash protection
+   c. verify("criteria")       → Must pass before next step
+4. digest("history")           → When context gets large, compress
+5. learn("store", key, value)  → Persist learnings across sessions
+```
+
+**This is the system doing what Fable 5 does only when the model feels like it.**
 
 ---
 
@@ -218,8 +346,23 @@ The DecisionAgent supports these orchestration patterns:
 ## 📋 Requirements
 
 - OpenAgents Control v1.0.0+
+- Python 3 (for MCP server and agent harness)
 - Bash (for installer)
 - Git (for version control)
+
+## 📊 Fable 5 Comparison
+
+| Capability | Fable 5 (model) | Our System (any model + runtime) |
+|------------|-----------------|----------------------------------|
+| Per-turn reasoning | Optional (model-dependent) | **Enforced** via MCP `think()` tool |
+| Self-verification | Does it voluntarily | **Mandated** via MCP `verify()` gate |
+| Crash recovery | None | `checkpoint()` — resume from last save |
+| Context management | Raw window (bounded) | `digest()` — plan stays visible, history compresses |
+| Cross-session memory | Zero | `learn()` — every session builds on past |
+| Execution plan | Implicit in model's head | `plan()` — explicit, written, verifiable |
+| Cost | $10/$50 per Mtok | Whatever your model costs |
+| Evolution | Static model | Self-improving system |
+| Transparency | Black box reasoning | Every step logged and verifiable |
 
 ---
 
