@@ -1,0 +1,133 @@
+{
+  "$schema": "./manifest.schema.json",
+  "name": "openagents-superhuman-kit",
+  "version": "1.0.0",
+  "description": "Multi-agent orchestration, deep research, architecture design, API design, performance auditing, and self-improvement capabilities for OpenAgents Control",
+  "author": "OpenAgents Community",
+  "compatibility": {
+    "oac": ">=1.0.0",
+    "platforms": ["opencode", "codex"]
+  },
+  "inventory": {
+    "agents": {
+      "count": 6,
+      "items": [
+        {
+          "id": "research-agent",
+          "name": "ResearchAgent",
+          "category": "core",
+          "path": "agent/subagents/core/research-agent.md",
+          "description": "Deep multi-source research agent — web search, docs, codebase, external library synthesis",
+          "capabilities": ["multi-source research", "credibility ranking", "synthesis", "citation"],
+          "dependencies": ["context:research-methodology", "skill:deep-research"]
+        },
+        {
+          "id": "architecture-planner",
+          "name": "ArchitecturePlanner",
+          "category": "development",
+          "path": "agent/subagents/development/architecture-planner.md",
+          "description": "System architecture design with ADR documentation, trade-off analysis, and domain modeling",
+          "capabilities": ["system design", "ADR", "trade-off analysis", "domain modeling"],
+          "dependencies": ["context:system-design", "skill:architecture-design"]
+        },
+        {
+          "id": "api-designer",
+          "name": "APIDesigner",
+          "category": "development",
+          "path": "agent/subagents/development/api-designer.md",
+          "description": "Schema-first API contract design — OpenAPI, GraphQL, protobuf with error contracts",
+          "capabilities": ["API design", "schema-first", "OpenAPI", "GraphQL", "protobuf"],
+          "dependencies": ["context:standards-code"]
+        },
+        {
+          "id": "performance-auditor",
+          "name": "PerformanceAuditor",
+          "category": "code",
+          "path": "agent/subagents/code/performance-auditor.md",
+          "description": "Performance analysis, bottleneck isolation, caching strategy, and regression prevention",
+          "capabilities": ["profiling", "N+1 detection", "caching", "load testing"],
+          "dependencies": ["context:performance-patterns"]
+        },
+        {
+          "id": "decision-agent",
+          "name": "DecisionAgent",
+          "category": "meta",
+          "path": "agent/subagents/meta/decision-agent.md",
+          "description": "META-ORCHESTRATOR: Dynamically composes multiple subagents into optimal execution plans",
+          "capabilities": ["multi-agent orchestration", "composition planning", "workflow automation"],
+          "dependencies": ["skill:agent-orchestration"]
+        },
+        {
+          "id": "self-improvement-agent",
+          "name": "SelfImprovementAgent",
+          "category": "meta",
+          "path": "agent/subagents/meta/self-improvement-agent.md",
+          "description": "SYSTEM EVOLUTION: Analyzes execution logs, detects failure patterns, improves context/skills/agents",
+          "capabilities": ["root cause analysis", "system evolution", "pattern detection"],
+          "dependencies": ["skill:self-improvement", "context:reinforcement-learning"]
+        }
+      ]
+    },
+    "skills": {
+      "count": 5,
+      "items": [
+        {
+          "name": "deep-research",
+          "path": "skills/deep-research/SKILL.md",
+          "description": "Multi-source deep research workflow with parallel collection and credibility ranking"
+        },
+        {
+          "name": "knowledge-graph",
+          "path": "skills/knowledge-graph/SKILL.md",
+          "description": "Project knowledge graph building for dependency mapping and impact analysis"
+        },
+        {
+          "name": "architecture-design",
+          "path": "skills/architecture-design/SKILL.md",
+          "description": "System architecture design methodology with ADRs and trade-off matrices"
+        },
+        {
+          "name": "agent-orchestration",
+          "path": "skills/agent-orchestration/SKILL.md",
+          "description": "Multi-agent orchestration with shared context and state management"
+        },
+        {
+          "name": "self-improvement",
+          "path": "skills/self-improvement/SKILL.md",
+          "description": "System self-evolution from execution analysis and failure patterns"
+        }
+      ]
+    },
+    "context": {
+      "count": 5,
+      "items": [
+        {
+          "name": "system-design",
+          "path": "context/core/standards/system-design.md",
+          "description": "Architecture patterns, trade-off framework, design review checklist"
+        },
+        {
+          "name": "performance-patterns",
+          "path": "context/core/standards/performance-patterns.md",
+          "description": "Bottleneck analysis, caching strategies, async patterns, optimization workflow"
+        },
+        {
+          "name": "research-methodology",
+          "path": "context/core/standards/research-methodology.md",
+          "description": "Multi-source research workflow, source credibility, external library pattern"
+        },
+        {
+          "name": "memory-system",
+          "path": "context/core/standards/memory-system.md",
+          "description": "Cross-session memory, execution logs, pattern storage, knowledge persistence"
+        },
+        {
+          "name": "reinforcement-learning",
+          "path": "context/core/standards/reinforcement-learning.md",
+          "description": "User feedback capture, preference learning, system improvement from corrections"
+        }
+      ]
+    }
+  },
+  "total_components": 16
+}
