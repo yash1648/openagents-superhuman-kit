@@ -10,8 +10,17 @@
   },
   "inventory": {
     "agents": {
-      "count": 6,
+      "count": 7,
       "items": [
+        {
+          "id": "openagent",
+          "name": "OpenAgent",
+          "category": "core",
+          "path": "agent/core/openagent.md",
+          "description": "SUPER-HUMAN: Primary agent with enforced PEV loop, verification gates, checkpointing, and cross-session memory",
+          "capabilities": ["super-human", "PEV loop", "verification", "checkpointing", "self-evolution", "MCP runtime"],
+          "dependencies": ["mcp:superhuman", "skill:superhuman-think", "skill:superhuman-verify"]
+        },
         {
           "id": "research-agent",
           "name": "ResearchAgent",
@@ -250,5 +259,5 @@
       ]
     }
   },
-  "total_components": 34
+  "total_components": 35
 }

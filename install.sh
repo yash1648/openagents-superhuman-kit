@@ -47,6 +47,11 @@ fi
 
 # ── Copy Files ──────────────────────────────────────────────
 echo ""
+echo -e "${CYAN}Installing OpenAgent core (super-human enabled)...${NC}"
+mkdir -p "$OAC_DIR/agent/core"
+cp "$KIT_DIR/agent/core/openagent.md" "$OAC_DIR/agent/core/" && echo -e "  ${GREEN}✅${NC} openagent.md (super-human)" || echo -e "  ${YELLOW}⚠${NC} openagent.md (skipped)"
+
+echo ""
 echo -e "${CYAN}Installing subagents...${NC}"
 
 mkdir -p "$OAC_DIR/agent/subagents/core"
@@ -125,6 +130,7 @@ check() {
 }
 
 echo -e "  ${YELLOW}Subagents:${NC}"
+check "$OAC_DIR/agent/core/openagent.md" "OpenAgent (super-human)"
 check "$OAC_DIR/agent/subagents/core/research-agent.md" "ResearchAgent"
 check "$OAC_DIR/agent/subagents/development/architecture-planner.md" "ArchitecturePlanner"
 check "$OAC_DIR/agent/subagents/development/api-designer.md" "APIDesigner"
