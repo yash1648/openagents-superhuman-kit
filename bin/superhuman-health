@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""
+╔═══════════════════════════════════════════════════════════════╗
+║  Super-Human Health Dashboard                                ║
+║  Scans the entire .opencode/ installation and reports on     ║
+║  every component: agents, skills, MCP, context, scripts.     ║
+║                                                              ║
+║  Usage:  superhuman-health [--json] [--watch]                ║
+║          superhuman-health --checkpoint <plan-id>            ║
+║          superhuman-health --learn <key> <value>             ║
+╚═══════════════════════════════════════════════════════════════╝
+"""
+
+import json
+import os
+import sys
+import time
+import subprocess
+from pathlib import Path
+from datetime import datetime, timezone
+
+OAC_DIR = Path(os.environ.get("OAC_DIR", str(Path.home() / ".opencode")))
+KIT_DIR = Path(os.environ.get("KIT_DIR", str(OAC_DIR)))
+
+# ── Scoring ──────────────────────────────────────────────────
+SCORE_WEIGHTS = {
+    "agents": 20,
+    "skills": 15,
+    "superhuman_skills": 20,
+    "context": 10,
+    "mcp": 25,
+    "scripts": 10,
+}
+
+
+def scan_agents() -> dict:
+    """Scan all agent subagents."""
+    categories: dict[str, list[str]] = {}
+    total = 0
+    for cat_dir in sorted(OAC_DIR.glob("agent/subagents/*/")):
+        cat = cat_dir.name
+        files = sorted(cat_dir.glob("*.md"))
+        agents = [f.stem for f in files]
+        categories[cat] = agents
+        total += len(agents)
+    return {"total": total, "categories": categories}
+
+
+def scan_skills() -> dict:
+    """Scan all skills, identifying super-human ones."""
+    all_skills: list[str] = []
+    superhuman: list[str] = []
+    for s_dir in sorted(OAC_DIR.glob("skills/*/")):
+        name = s_dir.name
+        if s_dir.joinpath("SKILL.md").exists():
+            if name.startswith("superhuman"):
+                superhuman.append(name)
+            all_skills.append(name)
+    return {"total": len(all_skills), "all": all_skills, "superhuman": superhuman}
+
+
+def scan_context() -> dict:
+    """Scan context standards."""
+    standards = sorted(OAC_DIR.glob("context/core/standards/*.md"))
+    return {"total": len(standards), "files": [s.stem for s in standards]}
+
+
+def scan_mcp() -> dict:
+    """Scan MCP server status."""
+    server = OAC_DIR / "mcp" / "superhuman_server.py"
+    config = OAC_DIR / "mcp" / "superhuman.json"
+    opencode_config = Path.home() / ".config" / "opencode" / "opencode.jsonc"
+
+    status = {
+        "server_exists": server.exists(),
+        "server_lines": len(server.read_text().splitlines()) if server.exists() else 0,
+        "config_exists": config.exists(),
+        "opencode_config_has_mcp": False,
+        "tools_responding": [],
+    }
+
+    if opencode_config.exists():
+        content = opencode_config.read_text()
+        status["opencode_config_has_mcp"] = "superhuman" in content and "mcpServers" in content
+
+    # Try to actually hit the MCP server to verify it responds
+    try:
+        result = subprocess.run(
+            ["python3", str(server)],
+            input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}) + "\n",
+            capture_output=True, text=True, timeout=5,
+        )
+        if result.stdout:
+            lines = [l for l in result.stdout.strip().split("\n") if l]
+            for line in lines:
+                try:
+                    d = json.loads(line)
+                    if "result" in d:
+                        status["tools_responding"] = [t["name"] for t in d["result"].get("tools", [])]
+                except (json.JSONDecodeError, KeyError):
+                    pass
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        status["tools_responding"] = ["ERROR: could not connect"]
+
+    return status
+
+
+def scan_scripts() -> dict:
+    """Scan runtime scripts."""
+    scripts: list[dict] = []
+    for f in sorted(OAC_DIR.glob("bin/*")):
+        if f.is_file() and not f.name.startswith("."):
+            scripts.append({
+                "name": f.name,
+                "executable": os.access(f, os.X_OK),
+                "size": f.stat().st_size,
+            })
+    commands = sorted(OAC_DIR.glob("command/*.md"))
+    return {"scripts": scripts, "commands": len(commands)}
+
+
+def calculate_score(health: dict) -> dict:
+    """Calculate overall health score."""
+    details = {}
+    total_weight = sum(SCORE_WEIGHTS.values())
+
+    # Agent score
+    agent_score = min(health["agents"]["total"] * 3, SCORE_WEIGHTS["agents"])
+    details["agents"] = {"score": agent_score, "max": SCORE_WEIGHTS["agents"], "value": health["agents"]["total"]}
+
+    # Skill score
+    skill_score = min(len(health["skills"]["all"]) // 5, SCORE_WEIGHTS["skills"])
+    details["skills"] = {"score": skill_score, "max": SCORE_WEIGHTS["skills"], "value": len(health["skills"]["all"])}
+
+    # Super-human skill score
+    sh_count = len(health["skills"]["superhuman"])
+    sh_score = SCORE_WEIGHTS["superhuman_skills"] if sh_count >= 5 else (sh_count * 4)
+    details["superhuman_skills"] = {"score": sh_score, "max": SCORE_WEIGHTS["superhuman_skills"], "value": sh_count}
+
+    # Context score
+    ctx_score = min(health["context"]["total"] * 2, SCORE_WEIGHTS["context"])
+    details["context"] = {"score": ctx_score, "max": SCORE_WEIGHTS["context"], "value": health["context"]["total"]}
+
+    # MCP score
+    mcp = health["mcp"]
+    mcp_score = 0
+    if mcp["server_exists"]:
+        mcp_score += 10
+    if len(mcp["tools_responding"]) >= 6:
+        mcp_score += 10
+    if mcp["opencode_config_has_mcp"]:
+        mcp_score += 5
+    details["mcp"] = {"score": mcp_score, "max": SCORE_WEIGHTS["mcp"], "value": len(mcp["tools_responding"])}
+
+    # Script score
+    exec_count = sum(1 for s in health["scripts"]["scripts"] if s["executable"])
+    script_score = min(exec_count * 2, SCORE_WEIGHTS["scripts"])
+    details["scripts"] = {"score": script_score, "max": SCORE_WEIGHTS["scripts"], "value": exec_count}
+
+    total = sum(d["score"] for d in details.values())
+    max_total = sum(d["max"] for d in details.values())
+    percent = round((total / max_total) * 100, 1)
+
+    return {"total": total, "max": max_total, "percent": percent, "details": details}
+
+
+def build_health() -> dict:
+    """Build complete health report."""
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "agents": scan_agents(),
+        "skills": scan_skills(),
+        "context": scan_context(),
+        "mcp": scan_mcp(),
+        "scripts": scan_scripts(),
+    }
+
+
+def print_report(health: dict, score: dict) -> None:
+    """Print a beautiful health report."""
+    def bar(pct: float, w: int = 30) -> str:
+        filled = int(w * pct / 100)
+        return "█" * filled + "░" * (w - filled)
+
+    print(f"\n{'═' * 56}")
+    print(f"  🧠 SUPER-HUMAN HEALTH DASHBOARD")
+    print(f"  {health['timestamp'][:19]}")
+    print(f"{'═' * 56}")
+
+    # Overall score
+    pct = score["percent"]
+    grade = "🟢 SUPER-HUMAN" if pct >= 90 else "🟡 STRONG" if pct >= 70 else "🟠 ADEQUATE" if pct >= 50 else "🔴 WEAK"
+    print(f"\n  OVERALL: {grade}  ({pct}%)")
+    print(f"  {bar(pct)}")
+    print(f"  {score['total']}/{score['max']} points")
+
+    # Agents
+    a = health["agents"]
+    print(f"\n  ── Agents ({a['total']}) ──")
+    for cat, agents in a["categories"].items():
+        print(f"    {cat}: {', '.join(agents[:3])}{'...' if len(agents) > 3 else ''}")
+
+    # Skills
+    s = health["skills"]
+    sh = s["superhuman"]
+    print(f"\n  ── Skills ({s['total']}) ──")
+    if sh:
+        print(f"    🔥 Super-human: {', '.join(sh)}")
+    print(f"    Total: {s['total']}")
+
+    # MCP
+    m = health["mcp"]
+    print(f"\n  ── MCP Server ──")
+    print(f"    Running: {'✅' if m['server_exists'] else '❌'} ({m['server_lines']} lines)")
+    print(f"    Tools: {', '.join(m['tools_responding']) if m['tools_responding'] else 'NONE'}")
+    print(f"    Config: {'✅ registered' if m['opencode_config_has_mcp'] else '❌ NOT REGISTERED'}")
+
+    # Context
+    c = health["context"]
+    print(f"\n  ── Context ({c['total']}) ──")
+    print(f"    Standards: {', '.join(c['files'][:5])}{'...' if len(c['files']) > 5 else ''}")
+
+    # Scripts
+    sc = health["scripts"]
+    exec_count = sum(1 for s2 in sc["scripts"] if s2["executable"])
+    print(f"\n  ── Scripts ({len(sc['scripts'])}) ──")
+    for s2 in sc["scripts"]:
+        icon = "✅" if s2["executable"] else "❌"
+        size_kb = round(s2["size"] / 1024, 1)
+        print(f"    {icon} {s2['name']} ({size_kb} KB)")
+    print(f"    Commands: {sc['commands']}")
+
+    # Score breakdown
+    print(f"\n  ── Score Breakdown ──")
+    for category, det in sorted(score["details"].items()):
+        p = round((det["score"] / max(det["max"], 1)) * 100)
+        print(f"    {bar(p, 20)} {det['score']}/{det['max']}  {category}")
+
+    print(f"\n{'═' * 56}\n")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+
+    if "--checkpoint" in args:
+        idx = args.index("--checkpoint")
+        if idx + 1 < len(args):
+            plan_id = args[idx + 1]
+            cp_dir = OAC_DIR / ".tmp" / "superhuman" / "checkpoints"
+            cp_file = cp_dir / f"{plan_id}.json"
+            if cp_file.exists():
+                print(json.loads(cp_file.read_text()))
+            else:
+                print(f"Checkpoint not found: {plan_id}")
+        return
+
+    if "--learn" in args:
+        idx = args.index("--learn")
+        key = args[idx + 1] if idx + 1 < len(args) else None
+        value = args[idx + 2] if idx + 2 < len(args) else None
+        if key and value:
+            mem_dir = OAC_DIR / ".tmp" / "superhuman" / "memory"
+            mem_dir.mkdir(parents=True, exist_ok=True)
+            mem = {"key": key, "value": value, "timestamp": datetime.now(timezone.utc).isoformat()}
+            import uuid
+            mem_file = mem_dir / f"health_{uuid.uuid4().hex[:8]}.json"
+            mem_file.write_text(json.dumps(mem, indent=2))
+            idx_file = mem_dir / "index.jsonl"
+            with open(idx_file, "a") as f:
+                f.write(json.dumps({"key": key, "id": mem_file.stem, "ts": mem["timestamp"], "file": mem_file.name}) + "\n")
+            print(f"✅ Stored: {key} = {value[:80]}")
+        return
+
+    if "--watch" in args:
+        print("🔄 Watching for changes (Ctrl+C to stop)...")
+        try:
+            while True:
+                health = build_health()
+                score = calculate_score(health)
+                os.system("clear" if os.name == "posix" else "cls")
+                print_report(health, score)
+                time.sleep(10)
+        except KeyboardInterrupt:
+            print("\nStopped.")
+        return
+
+    # Default: single run
+    json_mode = "--json" in args
+    health = build_health()
+    score = calculate_score(health)
+
+    if json_mode:
+        print(json.dumps({"health": health, "score": score}, indent=2))
+    else:
+        print_report(health, score)
+
+    # Exit code based on health
+    sys.exit(0 if score["percent"] >= 70 else 1)
+
+
+if __name__ == "__main__":
+    main()

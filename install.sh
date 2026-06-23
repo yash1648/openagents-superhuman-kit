@@ -36,7 +36,7 @@ echo -e "  • ${CYAN}5${NC} new super-human skills"
 echo -e "  • ${CYAN}5${NC} new context standards"
 echo -e "  • ${CYAN}2${NC} meta-orchestrators"
 echo -e "  • ${CYAN}1${NC} MCP server (6 runtime tools)"
-echo -e "  • ${CYAN}2${NC} runtime harnesses"
+echo -e "  • ${CYAN}2${NC} runtime harnesses + health dashboard"
 echo ""
 echo -ne "${YELLOW}Continue? [Y/n]${NC} "
 read -r REPLY
@@ -100,9 +100,13 @@ cp "$KIT_DIR/mcp/superhuman.json" "$OAC_DIR/mcp/" && echo -e "  ${GREEN}✅${NC}
 echo ""
 echo -e "${CYAN}Installing super-human runtime harnesses...${NC}"
 mkdir -p "$OAC_DIR/bin"
-for tool in harness orchestrate; do
+for tool in harness orchestrate superhuman-health; do
     cp "$KIT_DIR/bin/${tool}" "$OAC_DIR/bin/" && chmod +x "$OAC_DIR/bin/${tool}" && echo -e "  ${GREEN}✅${NC} ${tool}" || echo -e "  ${YELLOW}⚠${NC} ${tool} (skipped)"
 done
+
+echo ""
+echo -e "${CYAN}Installing MCP config example...${NC}"
+cp "$KIT_DIR/mcp/opencode.jsonc.example" "$OAC_DIR/mcp/" && echo -e "  ${GREEN}✅${NC} opencode.jsonc.example" || echo -e "  ${YELLOW}⚠${NC} opencode.jsonc.example (skipped)"
 
 echo ""
 echo -e "${CYAN}Installing super-human reasoning skills...${NC}"
@@ -145,8 +149,10 @@ check "$OAC_DIR/skills/superhuman-verify/SKILL.md" "superhuman-verify"
 echo -e "  ${YELLOW}MCP Runtime:${NC}"
 check "$OAC_DIR/mcp/superhuman_server.py" "MCP server (superhuman)"
 check "$OAC_DIR/mcp/superhuman.json" "MCP config (superhuman)"
+check "$OAC_DIR/mcp/opencode.jsonc.example" "MCP config example"
 check "$OAC_DIR/bin/harness" "harness (executable)"
 check "$OAC_DIR/bin/orchestrate" "orchestrate (executable)"
+check "$OAC_DIR/bin/superhuman-health" "superhuman-health (executable)"
 
 echo -e "  ${YELLOW}Context:${NC}"
 check "$OAC_DIR/context/core/standards/system-design.md" "system-design"
@@ -170,7 +176,7 @@ echo ""
 if [ $MISSING -eq 0 ]; then
     echo -e "${GREEN}╔══════════════════════════════════════════════════╗${NC}"
     echo -e "${GREEN}║   ✅ Installation Complete!                      ║${NC}"
-    echo -e "${GREEN}║   32 components installed successfully.          ║${NC}"
+    echo -e "${GREEN}║   34 components installed successfully.          ║${NC}"
     echo -e "${GREEN}╚══════════════════════════════════════════════════╝${NC}"
     echo ""
     echo -e "  Next steps:"

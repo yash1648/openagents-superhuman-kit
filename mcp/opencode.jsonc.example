@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // ════════════════════════════════════════════════════════════
+  // Super-Human MCP Server — makes ANY model perform at
+  // super-human level by enforcing reasoning discipline,
+  // verification gates, checkpointing, context management,
+  // and cross-session memory at the SYSTEM level.
+  // ════════════════════════════════════════════════════════════
+  "mcpServers": {
+    "superhuman": {
+      "command": "python3",
+      "args": ["/home/grim/.opencode/mcp/superhuman_server.py"],
+      "env": {
+        "KIT_DIR": "/home/grim/.opencode"
+      },
+      "description": "Super-Human Runtime Engine — 6 tools: think, plan, checkpoint, digest, verify, learn",
+      "tools": [
+        {
+          "name": "think",
+          "description": "Forces per-turn reasoning: ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY. Call at START of every reasoning step."
+        },
+        {
+          "name": "plan",
+          "description": "Decomposes goals into ordered, checkpointed steps. Call at START of any complex task."
+        },
+        {
+          "name": "checkpoint",
+          "description": "Saves/restores execution state. Crash = pause, not failure. Save before risky ops."
+        },
+        {
+          "name": "digest",
+          "description": "Compresses conversation history preserving decisions + plan. Call when context grows large."
+        },
+        {
+          "name": "verify",
+          "description": "Mandatory verification gate. Call BEFORE declaring work complete. Uses 5-phrase vocabulary."
+        },
+        {
+          "name": "learn",
+          "description": "Cross-session memory. Store/query learnings across sessions. System improves over time."
+        }
+      ]
+    }
+  }
+}

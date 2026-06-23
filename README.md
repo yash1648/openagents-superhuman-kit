@@ -2,7 +2,7 @@
 
 **Make ANY model outperform Claude Fable 5 in OpenCode.**
 
-This kit adds **32 components** that transform OpenCode from a single-agent task executor into a super-human multi-agent system. The secret: we don't rely on model intelligence — we enforce super-human discipline at the **system level** through a runtime MCP server, verified reasoning skills, and a planner→executor→reflector harness that any model can use.
+This kit adds **34 components** that transform OpenCode from a single-agent task executor into a super-human multi-agent system. The secret: we don't rely on model intelligence — we enforce super-human discipline at the **system level** through a runtime MCP server, verified reasoning skills, and a planner→executor→reflector harness that any model can use.
 
 ## The Strategy: System Over Model
 
@@ -245,34 +245,105 @@ With the MCP server running and the super-human skills loaded, your model (ANY m
 ## 📦 Installation
 
 ### Prerequisites
-- OpenAgents Control (OAC) installed
+- **OpenCode** installed (any version)
+- **Python 3** (for MCP server and agent harness)
 - Your `.opencode/` directory at `~/.opencode/` (default)
 
-### Install
+### Quick Install (Recommended)
 
 ```bash
 # Clone the kit
 git clone https://github.com/YOUR_USER/openagents-superhuman-kit.git
 cd openagents-superhuman-kit
 
-# Run installer
+# Run installer — copies all 32 components into your .opencode/
 chmod +x install.sh
 ./install.sh
 
-# Or specify custom OAC path:
+# Or specify custom path:
 OAC_DIR=/path/to/.opencode ./install.sh
 ```
 
 ### Manual Install
-Copy the files into your `.opencode/` directory:
 
 ```bash
-cp -r agent/*    ~/.opencode/agent/
-cp -r skills/*   ~/.opencode/skills/
-cp -r context/*  ~/.opencode/context/
+# 1. Copy agents
+cp -r agent/subagents/* ~/.opencode/agent/subagents/
+
+# 2. Copy skills (original + 5 super-human)
+cp -r skills/* ~/.opencode/skills/
+
+# 3. Copy context standards
+cp -r context/core/standards/* ~/.opencode/context/core/standards/
+
+# 4. Copy MCP server
+mkdir -p ~/.opencode/mcp
+cp mcp/superhuman_server.py ~/.opencode/mcp/
+chmod +x ~/.opencode/mcp/superhuman_server.py
+cp mcp/superhuman.json ~/.opencode/mcp/
+
+# 5. Copy runtime scripts
+cp bin/* ~/.opencode/bin/
+chmod +x ~/.opencode/bin/*
+
+# 6. Copy commands
+cp commands/* ~/.opencode/command/
+
+# 7. Register MCP server
+cp ~/.config/opencode/opencode.jsonc ~/.config/opencode/opencode.jsonc.bak 2>/dev/null
+# Add the MCP server config (see opencode.jsonc.example or below)
+
+# 8. Update agent metadata
+# Add dependencies to ~/.opencode/config/agent-metadata.json (see manifest.json)
 ```
 
-Then register the new agents in `.opencode/config/agent-metadata.json` (see `manifest.json`).
+### Post-Install: Register the MCP Server
+
+Create or update `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcpServers": {
+    "superhuman": {
+      "command": "python3",
+      "args": ["/home/YOUR_USER/.opencode/mcp/superhuman_server.py"],
+      "env": { "KIT_DIR": "/home/YOUR_USER/.opencode" },
+      "tools": [
+        { "name": "think", "description": "Forces per-turn reasoning: ACKNOWLEDGE → OBSERVE → EXECUTE → VERIFY" },
+        { "name": "plan", "description": "Decomposes goals into ordered, checkpointed steps" },
+        { "name": "checkpoint", "description": "Saves/restores execution state. Crash = pause." },
+        { "name": "digest", "description": "Compresses conversation history, preserves the plan" },
+        { "name": "verify", "description": "Mandatory verification gate before declaring done" },
+        { "name": "learn", "description": "Cross-session persistent memory" }
+      ]
+    }
+  }
+}
+```
+
+### Verify Installation
+
+```bash
+# Run the health dashboard
+python3 ~/.opencode/bin/superhuman-health
+
+# Expected output:
+# 🧠 SUPER-HUMAN HEALTH DASHBOARD
+# 🟢 SUPER-HUMAN (100.0%)
+# 100/100 points
+# ✅ 17+ agents, 137+ skills (5 super-human), MCP with 6 tools, etc.
+
+# Test MCP server
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
+  python3 ~/.opencode/mcp/superhuman_server.py 2>/dev/null
+
+# Expected: 6 tools (think, plan, checkpoint, digest, verify, learn)
+
+# Test the harness
+python3 ~/.opencode/bin/harness plan "Test installation" --type general
+# Expected: Plan created with 4 steps
+```
 
 ---
 

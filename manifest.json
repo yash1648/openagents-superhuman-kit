@@ -129,7 +129,7 @@
       ]
     },
     "runtime": {
-      "count": 8,
+      "count": 9,
       "items": [
         {
           "name": "self-heal",
@@ -174,6 +174,12 @@
           "description": "Quick orchestrator — wraps harness + MCP for easy invocation"
         },
         {
+          "name": "superhuman-health",
+          "type": "script",
+          "path": "bin/superhuman-health",
+          "description": "Health dashboard — scans all components, calculates SUPER-HUMAN score"
+        },
+        {
           "name": "superheal",
           "type": "command",
           "path": "commands/superheal.md",
@@ -194,7 +200,7 @@
       ]
     },
     "mcp": {
-      "count": 1,
+      "count": 2,
       "items": [
         {
           "name": "superhuman-mcp",
@@ -204,6 +210,12 @@
           "description": "Super-Human MCP Server — 6 runtime tools: think, plan, checkpoint, digest, verify, learn",
           "tools": ["think", "plan", "checkpoint", "digest", "verify", "learn"],
           "dependencies": ["python3"]
+        },
+        {
+          "name": "opencode-config-example",
+          "type": "example",
+          "path": "mcp/opencode.jsonc.example",
+          "description": "Example OpenCode JSONC config with MCP server registration"
         }
       ]
     },
@@ -238,5 +250,5 @@
       ]
     }
   },
-  "total_components": 32
+  "total_components": 34
 }
